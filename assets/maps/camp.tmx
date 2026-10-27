@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="83">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="83">
  <tileset firstgid="1" source="../tilesets/Tilemap_color1.tsx"/>
  <tileset firstgid="217" source="../tilesets/Tree1.tsx"/>
  <tileset firstgid="601" source="Wood Resource.tsx"/>
@@ -84,6 +84,42 @@
   <object id="63" x="149.905" y="236.984"/>
   <object id="78" x="20.75" y="507.083" width="24" height="12"/>
   <object id="79" x="89.8333" y="506.25" width="15.3333" height="16"/>
+ </objectgroup>
+ <objectgroup id="9" name="Rutas_Patrulla">
+  <object id="80" name="Segmento horizontal" x="220" y="270">
+   <properties>
+    <property name="patrol_type" value="segment"/>
+    <property name="axis" value="horizontal"/>
+    <property name="unit_type" value="red"/>
+    <property name="speed" type="float" value="60"/>
+    <property name="chase_speed" type="float" value="110"/>
+    <property name="detection_radius" type="float" value="140"/>
+    <property name="lose_radius" type="float" value="220"/>
+   </properties>
+   <polyline points="0,0 100,0"/>
+  </object>
+  <object id="81" name="Ruta de waypoints" x="240" y="440">
+   <properties>
+    <property name="patrol_type" value="waypoints"/>
+    <property name="unit_type" value="black"/>
+    <property name="speed" type="float" value="70"/>
+    <property name="chase_speed" type="float" value="110"/>
+    <property name="detection_radius" type="float" value="140"/>
+    <property name="lose_radius" type="float" value="220"/>
+   </properties>
+   <polyline points="0,0 100,0 100,70 40,70"/>
+  </object>
+  <object id="82" name="Ruta con estados" x="730" y="250">
+   <properties>
+    <property name="patrol_type" value="state_machine"/>
+    <property name="unit_type" value="black"/>
+    <property name="speed" type="float" value="50"/>
+    <property name="chase_speed" type="float" value="110"/>
+    <property name="detection_radius" type="float" value="140"/>
+    <property name="lose_radius" type="float" value="220"/>
+   </properties>
+   <polyline points="0,0 80,0 80,50 0,50"/>
+  </object>
  </objectgroup>
  <layer id="8" name="Arboles" width="30" height="20">
   <data encoding="csv">

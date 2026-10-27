@@ -42,10 +42,9 @@ def main():
 
     player = Player(start_x, start_y)
 
-    # Enemigos colocados en posiciones del mapa.
+    # Las rutas y posiciones de los enemigos se configuran en Tiled.
     enemy_group = pygame.sprite.Group(
-        Enemy(x=400, y=250, unit_type="red", patrol_radius=100),
-        Enemy(x=650, y=400, unit_type="black", patrol_radius=120),
+        *(Enemy(route) for route in world.patrol_routes)
     )
     arrow_group = pygame.sprite.Group()
     map_bounds = pygame.Rect(0, 0, world.width, world.height)

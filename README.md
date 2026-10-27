@@ -36,8 +36,21 @@ El mapa se encuentra en `assets/maps/camp.tmx`. El archivo que compartiste hace 
 
 Si abres el mapa en Tiled, conserva el archivo `.tmx` dentro de `assets/maps/` y el tileset `.tsx` dentro de `assets/tilesets/` para que la ruta relativa siga funcionando.
 
+### Rutas de patrulla y configuración de enemigos
+Los enemigos se crean desde la capa de objetos `Rutas_Patrulla`; su posición inicial es el primer vértice de cada polilínea. Dibuja las rutas como objetos de tipo **Polyline** y añade las siguientes propiedades personalizadas al objeto:
+
+- `patrol_type`: `segment`, `waypoints` o `state_machine`.
+- `unit_type`: `red` o `black`.
+- `speed`: velocidad de patrulla en píxeles por segundo.
+- `segment`: exactamente dos puntos alineados horizontal o verticalmente; `axis` debe indicar `horizontal` o `vertical`. La distancia entre los vértices define el largo configurable del recorrido.
+- `waypoints`: tres o más puntos; el enemigo invierte el recorrido al alcanzar cada extremo.
+- Los tres tipos necesitan también `chase_speed`, `detection_radius` y `lose_radius`: los enemigos patrullan según su tipo, pero todos persiguen y atacan al detectar al jugador. El radio de pérdida debe superar al de detección y la velocidad de persecución debe superar a la de patrulla.
+- `state_machine`: tres o más puntos; usa los mismos tres estados (`PATROL`, `CHASE`, `RETURN`) que el resto de rutas.
+
+Las rutas de ejemplo para los tres tipos ya están dibujadas en `camp.tmx`. Al editar una ruta, conserva sus propiedades y mantén los puntos fuera de los obstáculos del mapa. Las rutas de ejemplo usan un radio de detección de 140 px y uno de pérdida de 220 px para que los enemigos retomen su patrulla cuando el jugador se aleja.
+
 ## Estado actual y siguientes pasos
-- Integrado: mapa TMX y capas visibles, movimiento con colisiones del mapa, salud y daño por contacto, animaciones Idle/Run/Attack1, enemigos con patrulla y persecución, cámara básica y guardado JSON de posición.
+- Integrado: mapa TMX y capas visibles, movimiento con colisiones del mapa, salud y daño por contacto, animaciones Idle/Run/Attack1, tres tipos de rutas de patrulla configuradas en Tiled, enemigos con máquina de estados, cámara básica y guardado JSON de posición.
 - Pendiente: inventario y misiones.
 - El mapa tiene el mismo tamaño que la ventana actual (960 x 640), así que por ahora la cámara no necesita desplazarse. Si el mapa crece, la cámara permitirá recorrerlo.
 - Las hojas de animación de este guerrero no incluyen una animación independiente para cada dirección; la orientación vertical sigue siendo provisional.
