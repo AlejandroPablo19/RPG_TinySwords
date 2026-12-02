@@ -12,6 +12,10 @@ from settings import (
     PLAYER_SPEED,
     ANIMATION_FPS,
     PLAYER_DAMAGE_COOLDOWN,
+    PLAYER_ATTACK_ENERGY_COST,
+    PLAYER_ENERGY_REGEN_RATE,
+    PLAYER_HEAL_WATER_COST,
+    PLAYER_HEAL_RATE,
 )
 from ui.health_bar import HealthBar
 from entities.arrow import Arrow
@@ -55,6 +59,10 @@ class Player:
         self.scale = PLAYER_DRAW_SIZE
         self.max_health = 100
         self.health = 100
+        self.max_water = 100
+        self.water = self.max_water
+        self.max_energy = 100
+        self.energy = self.max_energy
         self.health_bar = HealthBar(-15, -35, 52, 8, self.max_health)
         self.sounds = {
             "attack1": self._load_sound("Sword Attack 1 Sound Effect.mp3"),
@@ -192,7 +200,9 @@ class Player:
             and not self.defending
             and not self.healing
             and not self.shooting
+            and self.energy >= PLAYER_ATTACK_ENERGY_COST
         ):
+            self.energy -= PLAYER_ATTACK_ENERGY_COST
             self.attacking = True
             self.attack_type = combo
             self.attack_elapsed = 0.0
@@ -233,9 +243,11 @@ class Player:
             or self.shooting
             or self.attacking
             or self.arrow_cooldown > 0
+            or self.energy < PLAYER_ATTACK_ENERGY_COST
         ):
             return None
 
+        self.energy -= PLAYER_ATTACK_ENERGY_COST
         directions = {
             "up": pygame.Vector2(0, -1),
             "down": pygame.Vector2(0, 1),
@@ -279,14 +291,28 @@ class Player:
             )
             return  # Si está muerto, bloquea el resto de acciones
 
-        # Curación con carne (Tecla H)
-        if keys[pygame.K_h]:
+        if not self.attacking and not self.shooting:
+            self.energy = min(
+                self.max_energy,
+                self.energy + PLAYER_ENERGY_REGEN_RATE * dt,
+            )
+
+        # Curación con carne (Tecla H); el agua solo se consume al curar.
+        if keys[pygame.K_h] and self.health < self.max_health and self.water > 0:
             if not self.healing:
                 self.heal_frame_index = 0
                 self.heal_animation_elapsed = 0.0
                 self.sounds["heal"].play()
             self.healing = True
-            self.health = min(self.max_health, self.health + 0.3)
+            heal_time = min(dt, self.water / PLAYER_HEAL_WATER_COST)
+            self.water = max(
+                0.0,
+                self.water - PLAYER_HEAL_WATER_COST * heal_time,
+            )
+            self.health = min(
+                self.max_health,
+                self.health + PLAYER_HEAL_RATE * heal_time,
+            )
         else:
             self.healing = False
 

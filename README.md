@@ -24,12 +24,14 @@ Si tu entorno `.venv` ya existe y usa una versión compatible de Python, puedes 
 - F: disparar una flecha hacia la dirección en la que mira el jugador.
 - H: curarse con la animación `Heal_Effect`.
 - J: defenderse; K: segundo ataque.
-- M: simular muerte; R: revivir.
+- M: simular muerte; R: revivir después de morir o repetir la misión desde la pausa.
+- Esc: abrir/cerrar el menú de pausa; también puedes usar sus botones para volver, repetir la misión o salir.
 - F5: guardar posición en `saves/save.json`.
-- Esc: guardar y salir.
 - Los efectos de sonido de ataques, defensa, muerte, curación y arco se reproducen con su acción; el sonido de impacto de la flecha se oye al golpear a un enemigo.
 - Los pasos del jugador y los enemigos suenan mientras se desplazan. El sonido de reaparición se reproduce al iniciar la partida y al revivir con R.
 - Los ataques cuerpo a cuerpo del jugador y de los enemigos hacen daño al llegar al fotograma de impacto; los enemigos alternan entre los ataques 1 y 2.
+- El HUD muestra tres vidas, un reloj de 3:25, puntaje, muertes, enemigos derrotados y barras de agua y energía. Cada ataque cuerpo a cuerpo o disparo consume 10 puntos de energía; la energía se recupera a razón de 8 puntos por segundo cuando no se ataca. Curarse con H consume agua a razón de 15 puntos por segundo y restaura 18 puntos de salud por segundo; no se puede curar sin agua.
+- Al morir se pierde una vida; R permite revivir mientras queden vidas. Esc abre el tablero de pausa con estadísticas y botones para continuar, repetir la misión o salir. Cada enemigo derrotado suma 250 puntos; derrotarlos a todos gana la partida, y agotar el tiempo o las vidas la termina.
 
 ## Mapa de Tiled
 El mapa se encuentra en `assets/maps/camp.tmx`. El archivo que compartiste hace referencia al tileset `../tilesets/Tilemap_color1.tsx`; se agregó ese archivo TSX y se configuró para usar `assets/tilesets/Tilemap_color1.png` del paquete Tiny Swords. El mapa tiene 30 columnas y 20 filas, con tiles de 32 x 32 px, por lo que mide 960 x 640 px.
