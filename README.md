@@ -1,13 +1,23 @@
 # RPG 2D - Tiny Swords + Tiled
 
-Prototipo inicial en Python + Pygame con los sprites originales de Tiny Swords y el mapa `camp.tmx` creado en Tiled.
+Juego de acción hecho con Python, Pygame y mapas TMX cargados con Pytmx. La campaña contiene cinco niveles:
 
-## Requisitos
-- Python 3.13 recomendado para compatibilidad amplia con Pygame.
+1. `camp.tmx`
+2. `black_town.tmx`
+3. `river_crossing.tmx` — río con espuma animada y puente.
+4. `gold_mines.tmx` — vetas de oro y piedras recolectables.
+5. `shepherds_field.tmx` — tocones y ovejas que dejan carne.
+
+La campaña avanza al derrotar a todos los enemigos, cumplir los mecanismos del mapa y entrar en el area verde `SALIDA`. El contador visible de enemigos se reinicia en cada nivel; el tablero conserva tambien el total derrotado durante la campaña. Repetir la mision desde el tablero reinicia la campaña.
+
+## Requisitos e instalación
+
+- Python 3.13 recomendado.
 - VS Code con la extensión Python.
-- Tiled (solo si quieres editar el mapa).
+- Tiled (solo para editar los mapas).
 
-## Instalación (PowerShell, desde la carpeta del proyecto)
+En PowerShell, desde la carpeta del proyecto:
+
 ```powershell
 py -3.13 -m venv .venv
 .venv\Scripts\Activate.ps1
@@ -16,43 +26,57 @@ python -m pip install -r requirements.txt
 python src/main.py
 ```
 
-Si tu entorno `.venv` ya existe y usa una versión compatible de Python, puedes activarlo en lugar de crearlo otra vez.
-
 ## Controles
+
 - WASD o flechas: movimiento.
-- Espacio: animación de ataque.
-- F: disparar una flecha hacia la dirección en la que mira el jugador.
-- H: curarse con la animación `Heal_Effect`.
-- J: defenderse; K: segundo ataque.
-- M: simular muerte; R: revivir después de morir o repetir la misión desde la pausa.
-- Esc: abrir/cerrar el menú de pausa; también puedes usar sus botones para volver, repetir la misión o salir.
-- F5: guardar posición en `saves/save.json`.
-- Los efectos de sonido de ataques, defensa, muerte, curación y arco se reproducen con su acción; el sonido de impacto de la flecha se oye al golpear a un enemigo.
-- Los pasos del jugador y los enemigos suenan mientras se desplazan. El sonido de reaparición se reproduce al iniciar la partida y al revivir con R.
-- Los ataques cuerpo a cuerpo del jugador y de los enemigos hacen daño al llegar al fotograma de impacto; los enemigos alternan entre los ataques 1 y 2.
-- El HUD muestra tres vidas, un reloj de 3:25, puntaje, muertes, enemigos derrotados y barras de agua y energía. Cada ataque cuerpo a cuerpo o disparo consume 10 puntos de energía; la energía se recupera a razón de 8 puntos por segundo cuando no se ataca. Curarse con H consume agua a razón de 15 puntos por segundo y restaura 18 puntos de salud por segundo; no se puede curar sin agua.
-- Al morir se pierde una vida; R permite revivir mientras queden vidas. Esc abre el tablero de pausa con estadísticas y botones para continuar, repetir la misión o salir. Cada enemigo derrotado suma 250 puntos; derrotarlos a todos gana la partida, y agotar el tiempo o las vidas la termina.
+- Espacio: ataque cuerpo a cuerpo; K: segundo ataque.
+- F: disparar una flecha en la dirección en que mira el jugador.
+- X: saltar.
+- J: defenderse; H: curarse usando agua.
+- E: interactuar con mecanismos y puertas.
+- I: abrir/cerrar el inventario.
+- Dentro del inventario: flechas para seleccionar, E para usar, Q para descartar.
+- P o Esc: pausar/reanudar.
+- En pausa: el menu permite continuar, reiniciar, abrir configuracion, consultar instrucciones o salir. R reinicia y Q sale.
+- F5: guardar la posición en `saves/save.json`.
+- En derrota o victoria: R reinicia; Esc sale.
 
-## Mapa de Tiled
-El mapa se encuentra en `assets/maps/camp.tmx`. El archivo que compartiste hace referencia al tileset `../tilesets/Tilemap_color1.tsx`; se agregó ese archivo TSX y se configuró para usar `assets/tilesets/Tilemap_color1.png` del paquete Tiny Swords. El mapa tiene 30 columnas y 20 filas, con tiles de 32 x 32 px, por lo que mide 960 x 640 px.
+En configuración se modifican volumen, resolución (960x640, 1280x720 o 1600x900), dificultad y asignación de movimiento, ataque, disparo, interacción, inventario y salto. Usa las flechas para elegir y cambiar valores; Enter inicia la reasignación de una tecla y Esc vuelve al menú de pausa.
 
-Si abres el mapa en Tiled, conserva el archivo `.tmx` dentro de `assets/maps/` y el tileset `.tsx` dentro de `assets/tilesets/` para que la ruta relativa siga funcionando.
+## Sistemas del juego
 
-### Rutas de patrulla y configuración de enemigos
-Los enemigos se crean desde la capa de objetos `Rutas_Patrulla`; su posición inicial es el primer vértice de cada polilínea. Dibuja las rutas como objetos de tipo **Polyline** y añade las siguientes propiedades personalizadas al objeto:
+- Cinco mapas con cámara de seguimiento, transiciones de campaña y tutorial contextual al entrar a cada nivel.
+- Cada mapa tiene una zona `SALIDA` visible; solo se activa al derrotar a todos los enemigos y completar los mecanismos requeridos.
+- Animaciones del jugador para quieto, movimiento, salto, ataque, disparo, daño, curación, defensa y muerte.
+- Cinco clases hostiles (`warrior`, `archer`, `lancer`, `monk`, `pawn`) y ovejas (`sheep`), con animaciones propias y efecto de muerte.
+- Tres comportamientos de patrulla: recorrido A↔B, waypoints y máquina de estados.
+- Colisiones con el escenario, daño de contacto y combate cuerpo a cuerpo o a distancia.
+- Estadísticas globales: vidas, muertes, enemigos derrotados por nivel y campaña, puntaje, oro, flechas, tiempo y nivel actual. El tablero las muestra al pausar, ganar o perder.
+- Música distinta por nivel, efectos de juego y volumen ajustable desde configuración.
+- Recolección de botiquines, munición, llaves, potenciadores y carne. Cada potenciador recogido añade 20 segundos al tiempo y también queda disponible en el inventario para activar el aumento de daño. Los botiquines restauran vida y agua; comer carne recupera vida. Los enemigos dejan piedras de oro que se acumulan en el contador.
+- Interruptores, puertas con llave y secuencia de palancas. En Black Town, la secuencia es 1-3-2 y la puerta requiere una llave.
+
+## Edición de mapas en Tiled
+
+Los mapas están en `assets/maps/`; los archivos `.tsx` están en `assets/tilesets/`. Los niveles del río, la mina y el campo utilizan tilesets y recursos incluidos en `assets/`. Mantén las rutas relativas al editar. Algunos mapas originales todavía apuntan al paquete Tiny Swords externo en `TNS/assets/tilesets`; esa carpeta debe estar disponible para abrir esos mapas en otra instalación.
+
+### Rutas de patrulla y enemigos
+
+La capa de objetos `Rutas_Patrulla` contiene objetos Polyline. Cada ruta admite estas propiedades:
 
 - `patrol_type`: `segment`, `waypoints` o `state_machine`.
-- `unit_type`: `red` o `black`.
-- `speed`: velocidad de patrulla en píxeles por segundo.
-- `segment`: exactamente dos puntos alineados horizontal o verticalmente; `axis` debe indicar `horizontal` o `vertical`. La distancia entre los vértices define el largo configurable del recorrido.
-- `waypoints`: tres o más puntos; el enemigo invierte el recorrido al alcanzar cada extremo.
-- Los tres tipos necesitan también `chase_speed`, `detection_radius` y `lose_radius`: los enemigos patrullan según su tipo, pero todos persiguen y atacan al detectar al jugador. El radio de pérdida debe superar al de detección y la velocidad de persecución debe superar a la de patrulla.
-- `state_machine`: tres o más puntos; usa los mismos tres estados (`PATROL`, `CHASE`, `RETURN`) que el resto de rutas.
+- `unit_type`: `red`, `black` o `neutral` (solo para ovejas).
+- `enemy_type`: `warrior`, `archer`, `lancer`, `monk`, `pawn` o `sheep`.
+- `speed`, `chase_speed`, `detection_radius` y `lose_radius`: valores positivos; el radio de pérdida debe superar al de detección y la velocidad de persecución a la de patrulla.
+- `segment`: exactamente dos puntos alineados horizontal o verticalmente y `axis` configurado como `horizontal` o `vertical`.
+- `waypoints` y `state_machine`: tres o más puntos.
 
-Las rutas de ejemplo para los tres tipos ya están dibujadas en `camp.tmx`. Al editar una ruta, conserva sus propiedades y mantén los puntos fuera de los obstáculos del mapa. Las rutas de ejemplo usan un radio de detección de 140 px y uno de pérdida de 220 px para que los enemigos retomen su patrulla cuando el jugador se aleja.
+### Objetos y mecanismos
 
-## Estado actual y siguientes pasos
-- Integrado: mapa TMX y capas visibles, movimiento con colisiones del mapa, salud y daño por contacto, animaciones Idle/Run/Attack1, tres tipos de rutas de patrulla configuradas en Tiled, enemigos con máquina de estados, cámara básica y guardado JSON de posición.
-- Pendiente: inventario y misiones.
-- El mapa tiene el mismo tamaño que la ventana actual (960 x 640), así que por ahora la cámara no necesita desplazarse. Si el mapa crece, la cámara permitirá recorrerlo.
-- Las hojas de animación de este guerrero no incluyen una animación independiente para cada dirección; la orientación vertical sigue siendo provisional.
+- Capa `Objetos`: cada objeto requiere `item_type` (`medkit`, `ammo`, `key`, `powerup`, `meat` o `gold`); `amount` indica la cantidad. La carne entra al inventario; el oro se suma al contador.
+- Capa `Salidas`: define las zonas rectangulares que permiten avanzar; la campaña requiere al menos una salida en cada mapa.
+- Capa `Mecanismos`: `mechanism` debe ser `switch` o `door`. Los interruptores usan `puzzle_index`; las puertas pueden definir `requires_key`.
+- Propiedad del mapa `puzzle_sequence`: orden requerido de los interruptores, separados por comas.
+- Propiedad del mapa `tutorial`: texto contextual mostrado al entrar al nivel.
+
+Mantén las rutas de patrulla y objetos fuera de obstáculos. Las colisiones del escenario y las capas visibles se cargan desde el TMX.

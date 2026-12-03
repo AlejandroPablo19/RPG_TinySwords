@@ -1,80 +1,180 @@
-"""Punto de entrada del RPG."""
+"""Punto de entrada de la campaña RPG."""
 
 import pygame
 
+from entities.enemy import Enemy
+from entities.player import Player
 from settings import (
-    SCREEN_WIDTH,
-    SCREEN_HEIGHT,
-    SCREEN_TITLE,
+    ENEMY_SCORE,
     FPS,
     MATCH_DURATION,
     PLAYER_LIVES,
-    ENEMY_SCORE,
-    PLAYER_HEAL_WATER_COST,
-    PLAYER_ATTACK_ENERGY_COST,
+    POWERUP_TIME_BONUS,
+    SCREEN_TITLE,
+)
+from systems.audio_manager import AudioManager
+from systems.game_settings import GameSettings
+from systems.game_stats import GameStats
+from systems.save_game import load_game, save_game
+from ui.hud import GameHUD
+from world.camera import Camera
+from world.tiled_map import TiledMap
+
+
+CAMPAIGN_MAPS = (
+    "camp.tmx",
+    "black_town.tmx",
+    "river_crossing.tmx",
+    "gold_mines.tmx",
+    "shepherds_field.tmx",
 )
 
-from entities.player import Player
-from world.tiled_map import TiledMap
-from systems.save_game import save_game, load_game
-
-from entities.enemy import Enemy
-from entities.arrow import Arrow
-from ui.hud import GameHUD
 
 def main():
     pygame.init()
-
-    screen = pygame.display.set_mode(
-        (SCREEN_WIDTH, SCREEN_HEIGHT)
-    )
+    game_settings = GameSettings()
+    screen = pygame.display.set_mode(game_settings.resolution)
     pygame.display.set_caption(SCREEN_TITLE)
 
     clock = pygame.time.Clock()
     hud = GameHUD()
+    audio = AudioManager(game_settings.volume)
 
-    # Cargar mapa y colisiones.
-    world = TiledMap()
-
-    # Recuperar la posición guardada, si existe.
-    saved_position = load_game()
-
-    if saved_position is not None:
-        start_x = saved_position["x"]
-        start_y = saved_position["y"]
-    else:
-        start_x = world.width / 2
-        start_y = world.height * 0.75
-
-    if world.collides(
-        pygame.Rect(round(start_x - 15), round(start_y + 11), 30, 22)
-    ):
-        start_x = world.width / 2
-        start_y = world.height * 0.75
-
-    def create_player():
-        new_player = Player(start_x, start_y)
-        new_player.respawn()
-        return new_player
-
-    def create_enemies():
+    def create_enemies(world):
         return pygame.sprite.Group(
-            *(Enemy(route) for route in world.patrol_routes)
+            *(
+                Enemy(route, game_settings, audio)
+                for route in world.patrol_routes
+            )
         )
 
-    player = create_player()
-    enemy_group = create_enemies()
+    def choose_spawn(world, preferred=None):
+        candidates = [preferred] if preferred is not None else []
+        candidates.extend(
+            (
+                (world.width / 2, world.height * 0.75),
+                (world.width / 2, world.height / 2),
+                (world.width * 0.25, world.height * 0.5),
+                (world.width * 0.75, world.height * 0.5),
+                (64, 64),
+            )
+        )
+        for x, y in candidates:
+            if (
+                48 <= x <= world.width - 48
+                and 48 <= y <= world.height - 48
+                and not world.collides(
+                    pygame.Rect(round(x - 15), round(y + 11), 30, 22)
+                )
+            ):
+                return x, y
+        raise ValueError(f"No se encontró un punto de inicio libre en {world.map_filename}.")
+
+    def load_level(index, preferred_spawn=None):
+        world = TiledMap(CAMPAIGN_MAPS[index])
+        if not world.exit_zones:
+            raise ValueError(
+                f"No hay una zona de salida definida en {world.map_filename}."
+            )
+        spawn = choose_spawn(world, preferred_spawn)
+        enemies = create_enemies(world)
+        camera = Camera(
+            world.width,
+            world.height,
+            screen.get_width(),
+            screen.get_height(),
+        )
+        return world, enemies, camera, spawn
+
+    current_level_index = 0
+    saved_position = load_game()
+    preferred_spawn = None
+    if saved_position is not None:
+        preferred_spawn = (saved_position["x"], saved_position["y"])
+    world, enemy_group, camera, spawn = load_level(
+        current_level_index,
+        preferred_spawn,
+    )
+    player = Player(*spawn, game_settings, audio)
     arrow_group = pygame.sprite.Group()
-    map_bounds = pygame.Rect(0, 0, world.width, world.height)
-    total_enemies = len(enemy_group)
-    lives = PLAYER_LIVES
-    deaths = 0
-    score = 0
-    elapsed_time = 0.0
+    stats = GameStats(
+        lives=PLAYER_LIVES,
+        enemies_total=len(enemy_group),
+        level_enemies_total=len(enemy_group),
+    )
+    stage_enemy_count = len(enemy_group)
+    exit_armed = False
+    audio.play_level_music(stats.current_level)
+
     game_state = "playing"
     death_counted = False
-
+    respawn_elapsed = 0.0
+    result_sound_played = False
+    selected_setting = 0
+    waiting_for_key = False
+    tutorial_elapsed = 0.0
+    message = ""
+    message_elapsed = 0.0
     running = True
+
+    def set_message(text):
+        nonlocal message, message_elapsed
+        message = text
+        message_elapsed = 3.0
+
+    def register_enemy_kill(enemy):
+        drop_type = "meat" if enemy.enemy_type == "sheep" else "gold"
+        world.add_item_drop(drop_type, (enemy.x, enemy.y))
+        enemy.begin_death()
+        stats.score += ENEMY_SCORE
+        stats.enemies_defeated += 1
+        stats.level_enemies_defeated += 1
+
+    def start_campaign():
+        nonlocal current_level_index, world, enemy_group, camera, spawn
+        nonlocal player, arrow_group, stats, stage_enemy_count, death_counted
+        nonlocal respawn_elapsed, exit_armed
+        nonlocal game_state, tutorial_elapsed, result_sound_played
+        if player.footsteps_channel is not None:
+            player._update_footsteps(False)
+        current_level_index = 0
+        world, enemy_group, camera, spawn = load_level(current_level_index)
+        player = Player(*spawn, game_settings, audio)
+        arrow_group.empty()
+        stats = GameStats(
+            lives=PLAYER_LIVES,
+            current_level=1,
+            enemies_total=len(enemy_group),
+            level_enemies_total=len(enemy_group),
+        )
+        stage_enemy_count = len(enemy_group)
+        exit_armed = False
+        death_counted = False
+        respawn_elapsed = 0.0
+        tutorial_elapsed = 0.0
+        result_sound_played = False
+        audio.play_level_music(stats.current_level)
+        game_state = "playing"
+
+    def resize_display():
+        nonlocal screen, camera
+        screen = pygame.display.set_mode(game_settings.resolution)
+        camera.resize(screen.get_width(), screen.get_height())
+
+    def adjust_setting(option, direction):
+        if option == "volume":
+            game_settings.volume = max(
+                0.0,
+                min(1.0, round(game_settings.volume + direction * 0.1, 2)),
+            )
+            audio.set_volume(game_settings.volume)
+        elif option == "resolution":
+            game_settings.cycle_resolution(direction)
+            resize_display()
+        elif option == "difficulty":
+            game_settings.cycle_difficulty(direction)
+            for enemy in enemy_group:
+                enemy.apply_difficulty()
 
     while running:
         dt = min(clock.tick(FPS) / 1000.0, 0.05)
@@ -83,8 +183,72 @@ def main():
             if event.type == pygame.QUIT:
                 save_game(player)
                 running = False
+                continue
 
-            elif event.type == pygame.KEYDOWN:
+            if event.type == pygame.KEYDOWN:
+                if game_state == "settings":
+                    if waiting_for_key:
+                        if event.key == pygame.K_ESCAPE:
+                            waiting_for_key = False
+                        else:
+                            option = hud.settings_rows[selected_setting][0]
+                            key_name = pygame.key.name(event.key)
+                            if any(
+                                action != option and bound_key == key_name
+                                for action, bound_key in game_settings.controls.items()
+                            ):
+                                set_message("Esa tecla ya está asignada.")
+                            else:
+                                game_settings.controls[option] = key_name
+                                waiting_for_key = False
+                        continue
+
+                    if event.key == pygame.K_ESCAPE:
+                        game_state = "paused"
+                    elif event.key == pygame.K_UP:
+                        selected_setting = (
+                            selected_setting - 1
+                        ) % len(hud.settings_rows)
+                    elif event.key == pygame.K_DOWN:
+                        selected_setting = (
+                            selected_setting + 1
+                        ) % len(hud.settings_rows)
+                    elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                        option = hud.settings_rows[selected_setting][0]
+                        adjust_setting(
+                            option,
+                            -1 if event.key == pygame.K_LEFT else 1,
+                        )
+                    elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                        option = hud.settings_rows[selected_setting][0]
+                        if option in game_settings.controls:
+                            waiting_for_key = True
+                    continue
+
+                if game_state == "inventory":
+                    if event.key in (
+                        pygame.K_ESCAPE,
+                        pygame.key.key_code(game_settings.controls["inventory"]),
+                    ):
+                        game_state = "playing"
+                    elif event.key in (pygame.K_LEFT, pygame.K_UP):
+                        player.inventory.select_next(-1)
+                    elif event.key in (pygame.K_RIGHT, pygame.K_DOWN):
+                        player.inventory.select_next(1)
+                    elif event.key == pygame.K_q:
+                        set_message(player.discard_selected_item())
+                    elif event.key in (
+                        pygame.K_e,
+                        pygame.key.key_code(game_settings.controls["interact"]),
+                    ):
+                        set_message(player.use_selected_item())
+                    continue
+
+                if game_state == "instructions":
+                    if event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
+                        game_state = "paused"
+                    continue
+
                 if event.key == pygame.K_ESCAPE:
                     if game_state == "paused":
                         game_state = "playing"
@@ -93,38 +257,66 @@ def main():
                     elif game_state in ("game_over", "victory"):
                         save_game(player)
                         running = False
-
                 elif event.key == pygame.K_F5:
                     save_game(player)
-
                 elif game_state == "paused":
                     if event.key == pygame.K_p:
                         game_state = "playing"
                     elif event.key == pygame.K_r:
-                        game_state = "restart"
+                        start_campaign()
                     elif event.key == pygame.K_q:
                         save_game(player)
                         running = False
+                elif game_state in ("game_over", "victory"):
+                    if event.key == pygame.K_r:
+                        start_campaign()
                 elif game_state == "playing":
                     if event.key == pygame.K_p:
                         game_state = "paused"
-                    elif event.key == pygame.K_SPACE:
-                        player.start_attack()
-                    elif event.key == pygame.K_r:
-                        if player.is_dead and lives > 0:
-                            player.respawn()
-                    elif event.key == pygame.K_f:
+                    elif event.key == pygame.key.key_code(
+                        game_settings.controls["inventory"]
+                    ):
+                        game_state = "inventory"
+                    elif event.key == pygame.key.key_code(
+                        game_settings.controls["jump"]
+                    ):
+                        player.jump()
+                    elif event.key == pygame.key.key_code(
+                        game_settings.controls["shoot"]
+                    ):
                         arrow = player.shoot_arrow()
                         if arrow is not None:
+                            damage_multiplier = (
+                                game_settings.player_damage_multiplier
+                                * player.attack_damage_bonus
+                            )
+                            arrow.damage = round(arrow.damage * damage_multiplier)
                             arrow_group.add(arrow)
+                    elif event.key == pygame.key.key_code(
+                        game_settings.controls["interact"]
+                    ):
+                        response = world.interact(
+                            (player.position.x, player.position.y),
+                            player.inventory,
+                        )
+                        if response:
+                            set_message(response)
+                            if response == "Puerta abierta.":
+                                audio.play_effect("door")
 
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                for action, button in hud.menu_buttons.items():
-                    if button.collidepoint(event.pos):
+                if game_state in ("paused", "game_over", "victory"):
+                    for action, button in hud.menu_buttons.items():
+                        if not button.collidepoint(event.pos):
+                            continue
                         if action == "resume":
                             game_state = "playing"
+                        elif action == "settings":
+                            game_state = "settings"
+                        elif action == "instructions":
+                            game_state = "instructions"
                         elif action == "restart":
-                            game_state = "restart"
+                            start_campaign()
                         elif action == "exit":
                             save_game(player)
                             running = False
@@ -133,114 +325,233 @@ def main():
         if not running:
             break
 
-        if game_state == "restart":
-            player._update_footsteps(False)
-            for enemy in enemy_group:
-                enemy.kill()
-            player = create_player()
-            enemy_group = create_enemies()
-            arrow_group.empty()
-            total_enemies = len(enemy_group)
-            lives = PLAYER_LIVES
-            deaths = 0
-            score = 0
-            elapsed_time = 0.0
-            death_counted = False
-            game_state = "playing"
-
+        world.update(dt)
         if game_state == "playing":
-            elapsed_time = min(MATCH_DURATION, elapsed_time + dt)
+            time_limit = MATCH_DURATION + stats.time_bonus
+            stats.elapsed_time = min(
+                time_limit,
+                stats.elapsed_time + dt,
+            )
+            tutorial_elapsed += dt
+            message_elapsed = max(0.0, message_elapsed - dt)
             keys = pygame.key.get_pressed()
-            player.update(dt, keys, world)
+            player.update(dt, keys, world, enemy_group)
+
+            for item in tuple(world.items):
+                if item.rect.colliderect(player.collision_rect):
+                    if item.item_type == "gold":
+                        world.items.remove(item)
+                        stats.gold += item.amount
+                        set_message(f"Recogiste {item.amount} piedra(s) de oro.")
+                        audio.play_effect("pickup")
+                    elif player.inventory.add(item.item_type, item.amount):
+                        world.items.remove(item)
+                        if item.item_type == "powerup":
+                            bonus_seconds = POWERUP_TIME_BONUS * item.amount
+                            stats.time_bonus += bonus_seconds
+                            set_message(
+                                f"Potenciador: +{bonus_seconds} s al tiempo; "
+                                "tambien se guardo en el inventario."
+                            )
+                        else:
+                            set_message(
+                                f"Recogiste {item.amount} {item.item_type}."
+                            )
+                        audio.play_effect("pickup")
+                    else:
+                        set_message("Inventario lleno.")
 
             attack_hit = player.consume_attack_hit()
             if attack_hit is not None:
-                hitbox, damage = attack_hit
+                hitbox, base_damage = attack_hit
+                damage = round(
+                    base_damage
+                    * game_settings.player_damage_multiplier
+                    * player.attack_damage_bonus
+                )
                 for enemy in enemy_group:
                     if enemy.collision_rect.colliderect(hitbox):
-                        enemy.health = max(0, enemy.health - damage)
-                        enemy.health_bar.health = enemy.health
-                        if enemy.health == 0:
-                            enemy.kill()
-                            score += ENEMY_SCORE
+                        if enemy.take_damage(damage):
+                            register_enemy_kill(enemy)
 
-            # Actualizar enemigos después de actualizar al jugador.
             for enemy in enemy_group:
                 enemy.update(player, world, dt)
 
             arrow_group.update(dt)
             for arrow in arrow_group:
-                if not map_bounds.colliderect(arrow.rect):
+                if not (
+                    0 <= arrow.rect.centerx < world.width
+                    and 0 <= arrow.rect.centery < world.height
+                ):
                     arrow.kill()
                     continue
-
-                for enemy in pygame.sprite.spritecollide(arrow, enemy_group, False):
+                for enemy in pygame.sprite.spritecollide(
+                    arrow,
+                    enemy_group,
+                    False,
+                ):
                     player.sounds["arrow_hit"].play()
-                    enemy.health -= arrow.damage
-                    enemy.health_bar.health = max(0, enemy.health)
+                    if enemy.take_damage(arrow.damage):
+                        register_enemy_kill(enemy)
                     arrow.kill()
-                    if enemy.health <= 0:
-                        enemy.kill()
-                        score += ENEMY_SCORE
                     break
 
             if player.is_dead and not death_counted:
-                deaths += 1
-                lives -= 1
+                stats.deaths += 1
+                stats.lives -= 1
                 death_counted = True
-                if lives > 0:
-                    player.position.update(start_x, start_y)
+                respawn_elapsed = 0.0
+            if player.is_dead and stats.lives > 0:
+                respawn_elapsed += dt
+                if respawn_elapsed >= 1.0:
+                    player.position.update(spawn)
+                    player.respawn()
+                    death_counted = False
+                    respawn_elapsed = 0.0
             elif not player.is_dead:
                 death_counted = False
+                respawn_elapsed = 0.0
 
-            if lives <= 0 or elapsed_time >= MATCH_DURATION:
+            stage_cleared = (
+                stage_enemy_count > 0 and len(enemy_group) == 0
+            )
+            exit_ready = stage_cleared and world.can_advance
+            player_in_exit = any(
+                zone.rect.colliderect(player.collision_rect)
+                for zone in world.exit_zones
+            )
+            if not stage_cleared:
+                exit_armed = False
+            elif not player_in_exit:
+                exit_armed = True
+
+            time_limit = MATCH_DURATION + stats.time_bonus
+            if stats.lives <= 0 or stats.elapsed_time >= time_limit:
                 game_state = "game_over"
-            elif total_enemies > 0 and len(enemy_group) == 0:
-                game_state = "victory"
+            elif (
+                exit_ready
+                and player_in_exit
+                and exit_armed
+            ):
+                if current_level_index + 1 < len(CAMPAIGN_MAPS):
+                    current_level_index += 1
+                    world, enemy_group, camera, spawn = load_level(
+                        current_level_index
+                    )
+                    stats.current_level = current_level_index + 1
+                    stage_enemy_count = len(enemy_group)
+                    exit_armed = False
+                    stats.enemies_total += stage_enemy_count
+                    stats.level_enemies_defeated = 0
+                    stats.level_enemies_total = stage_enemy_count
+                    player.position.update(spawn)
+                    player.rect.center = (round(spawn[0]), round(spawn[1]))
+                    arrow_group.empty()
+                    tutorial_elapsed = 0.0
+                    audio.play_level_music(stats.current_level)
+                    set_message(f"Nivel {stats.current_level}: {world.level_name}")
+                else:
+                    game_state = "victory"
+            elif (
+                stage_cleared
+                and not world.can_advance
+                and message_elapsed <= 0
+            ):
+                set_message(
+                    "Activa el puzzle y abre la puerta para avanzar."
+                )
+            elif exit_ready and not player_in_exit and message_elapsed <= 0:
+                set_message("Nivel despejado: entra en el area SALIDA.")
+            elif (
+                exit_ready
+                and player_in_exit
+                and not exit_armed
+                and message_elapsed <= 0
+            ):
+                set_message("Sal del area y vuelve a entrar para avanzar.")
 
-        # Dibujar el mapa completo sin cámara.
-        world.draw(screen)
+            if game_state in ("game_over", "victory") and not result_sound_played:
+                audio.play_effect(
+                    "victory" if game_state == "victory" else "game_over"
+                )
+                result_sound_played = True
 
-        # Dibujar enemigos entre el mapa y el jugador.
+        camera.update(player)
+        offset = (camera.x, camera.y)
+        world.draw(screen, offset)
+        exit_enabled = (
+            stage_enemy_count > 0
+            and len(enemy_group) == 0
+            and world.can_advance
+        )
+        world.draw_objects(screen, offset, exit_enabled)
         for enemy in enemy_group:
-            enemy.draw(screen)
-
+            enemy.draw(screen, offset)
         for arrow in arrow_group:
-            arrow.draw(screen)
+            arrow.draw(screen, offset)
+        player.draw(screen, offset)
 
-        # Dibujar al jugador encima del escenario.
-        player.draw(screen)
-
-        remaining_time = max(0, MATCH_DURATION - elapsed_time)
-        defeated = total_enemies - len(enemy_group)
+        time_limit = MATCH_DURATION + stats.time_bonus
+        remaining_time = max(0, time_limit - stats.elapsed_time)
         hud.draw(
             screen,
             remaining_time,
-            lives,
-            deaths,
-            score,
-            defeated,
-            total_enemies,
-            elapsed_time,
+            stats.lives,
+            stats.deaths,
+            stats.score,
+            stats.enemies_defeated,
+            stats.enemies_total,
+            stats.elapsed_time,
             player.water,
             player.energy,
+            stats.current_level,
+            len(CAMPAIGN_MAPS),
+            world.level_name,
+            player.inventory.counts["ammo"],
+            stats.gold,
+            stats.level_enemies_defeated,
+            stats.level_enemies_total,
         )
-        if game_state != "playing":
+        if world.tutorial and tutorial_elapsed < 14:
+            hud.draw_tutorial(screen, world.tutorial)
+        if message and message_elapsed > 0:
+            hud.draw_message(screen, message)
+
+        if game_state in ("paused", "game_over", "victory"):
             hud.draw_result(
                 screen,
                 game_state,
                 remaining_time,
-                lives,
-                score,
-                deaths,
-                defeated,
-                total_enemies,
+                stats.lives,
+                stats.score,
+                stats.deaths,
+                stats.enemies_defeated,
+                stats.enemies_total,
                 player.water,
                 player.energy,
+                stats.current_level,
+                len(CAMPAIGN_MAPS),
+                world.level_name,
+                player.inventory.counts["ammo"],
+                stats.gold,
+                stats.level_enemies_defeated,
+                stats.level_enemies_total,
             )
+        elif game_state == "inventory":
+            hud.draw_inventory(screen, player.inventory)
+        elif game_state == "settings":
+            hud.draw_settings(
+                screen,
+                game_settings,
+                selected_setting,
+                waiting_for_key,
+            )
+        elif game_state == "instructions":
+            hud.draw_instructions(screen)
 
         pygame.display.flip()
 
+    audio.stop()
     pygame.quit()
 
 

@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="0" nextlayerid="10" nextobjectid="83">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="0" nextlayerid="12" nextobjectid="88">
+ <properties>
+  <property name="level_name" value="Camp"/>
+  <property name="tutorial" value="WASD o flechas: moverse. Espacio: atacar; F: disparar. E: interactuar; I: inventario."/>
+ </properties>
  <tileset firstgid="1" source="../tilesets/Tilemap_color1.tsx"/>
  <tileset firstgid="217" source="../tilesets/Tree1.tsx"/>
- <tileset firstgid="601" source="Wood Resource.tsx"/>
+ <tileset firstgid="601" source="../tilesets/Wood Resource.tsx"/>
  <layer id="1" name="Primer Piso" width="30" height="20">
   <data encoding="csv">
 11,12,13,14,15,12,13,14,15,12,13,14,15,12,13,14,15,12,13,14,15,12,13,14,15,12,13,14,15,16,
@@ -91,6 +95,7 @@
     <property name="patrol_type" value="segment"/>
     <property name="axis" value="horizontal"/>
     <property name="unit_type" value="red"/>
+    <property name="enemy_type" value="warrior"/>
     <property name="speed" type="float" value="60"/>
     <property name="chase_speed" type="float" value="110"/>
     <property name="detection_radius" type="float" value="140"/>
@@ -102,6 +107,7 @@
    <properties>
     <property name="patrol_type" value="waypoints"/>
     <property name="unit_type" value="black"/>
+    <property name="enemy_type" value="archer"/>
     <property name="speed" type="float" value="70"/>
     <property name="chase_speed" type="float" value="110"/>
     <property name="detection_radius" type="float" value="140"/>
@@ -113,12 +119,26 @@
    <properties>
     <property name="patrol_type" value="state_machine"/>
     <property name="unit_type" value="black"/>
+    <property name="enemy_type" value="lancer"/>
     <property name="speed" type="float" value="50"/>
     <property name="chase_speed" type="float" value="110"/>
     <property name="detection_radius" type="float" value="140"/>
     <property name="lose_radius" type="float" value="220"/>
    </properties>
    <polyline points="0,0 80,0 80,50 0,50"/>
+  </object>
+  <object id="86" name="Oveja del campamento" x="350" y="400">
+   <properties>
+    <property name="patrol_type" value="segment"/>
+    <property name="axis" value="horizontal"/>
+    <property name="unit_type" value="neutral"/>
+    <property name="enemy_type" value="sheep"/>
+    <property name="speed" type="float" value="32"/>
+    <property name="chase_speed" type="float" value="77"/>
+    <property name="detection_radius" type="float" value="150"/>
+    <property name="lose_radius" type="float" value="240"/>
+   </properties>
+   <polyline points="0,0 120,0"/>
   </object>
  </objectgroup>
  <layer id="8" name="Arboles" width="30" height="20">
@@ -145,4 +165,18 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
+ <objectgroup id="10" name="Objetos">
+  <object id="83" name="Botiquín" x="320" y="320" width="28" height="28">
+   <properties><property name="item_type" value="medkit"/><property name="amount" type="int" value="1"/></properties>
+  </object>
+  <object id="84" name="Munición" x="620" y="280" width="28" height="28">
+   <properties><property name="item_type" value="ammo"/><property name="amount" type="int" value="8"/></properties>
+  </object>
+  <object id="85" name="Potenciador" x="760" y="420" width="28" height="28">
+   <properties><property name="item_type" value="powerup"/><property name="amount" type="int" value="1"/></properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="11" name="Salidas">
+  <object id="87" name="Salida a Black Town" x="832" y="448" width="96" height="80"/>
+ </objectgroup>
 </map>

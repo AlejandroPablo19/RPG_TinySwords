@@ -26,5 +26,5 @@ class Arrow(pygame.sprite.Sprite):
     self.position += self.velocity * dt
     self.rect.center = (round(self.position.x), round(self.position.y))
 
-  def draw(self, surface):
-    surface.blit(self.image, self.rect)
+  def draw(self, surface, offset=(0, 0)):
+    surface.blit(self.image, self.rect.move(-offset[0], -offset[1]))

@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="0" nextlayerid="9" nextobjectid="33">
+ <properties>
+  <property name="level_name" value="Black Town"/>
+  <property name="tutorial" value="Activa las palancas en orden 1-3-2 para abrir la puerta de salida."/>
+  <property name="puzzle_sequence" value="1,3,2"/>
+ </properties>
+ <tileset firstgid="1" source="../tilesets/Tilemap_color1.tsx"/>
+ <tileset firstgid="217" source="../tilesets/Water Foam.tsx"/>
+ <tileset firstgid="793" source="../tilesets/Barracks.tsx"/>
+ <tileset firstgid="841" source="../tilesets/House2.tsx"/>
+ <tileset firstgid="865" source="../tilesets/House3.tsx"/>
+ <tileset firstgid="889" source="../tilesets/Tilemap_color5.tsx"/>
+ <layer id="1" name="Capa de patrones 1" width="30" height="20">
+  <data encoding="csv">
+1,2,3,4,5,2,3,4,5,2,3,4,5,2,3,4,5,2,3,4,5,2,3,4,5,2,3,4,5,8,
+19,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,26,
+37,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,44,
+19,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,62,
+37,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,80,
+19,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,26,
+37,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,44,
+55,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,62,
+73,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,80,
+37,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,155,157,157,41,26,
+55,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,174,58,59,44,
+73,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,62,
+37,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,80,
+55,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,26,
+73,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,44,
+544,544,544,544,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,62,
+544,544,544,544,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,80,
+544,544,544,544,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,38,39,40,41,26,
+544,544,544,544,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,56,57,58,59,44,
+506,507,506,507,141,138,139,140,141,138,139,140,141,138,139,140,141,138,139,140,141,138,139,140,141,138,139,140,141,106
+</data>
+ </layer>
+ <layer id="3" name="Capa de patrones 3" width="30" height="20">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+799,800,801,802,803,804,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+805,806,807,808,809,810,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+811,812,813,814,815,816,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+817,818,819,820,821,822,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+823,824,825,826,827,828,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+829,830,831,832,833,834,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="2" name="Capa de patrones 2" width="30" height="20">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,841,842,843,844,0,0,0,0,0,841,842,843,844,841,842,843,844,0,
+0,0,0,0,0,0,0,0,0,0,0,0,845,846,847,848,0,869,870,871,872,845,846,847,848,845,846,847,848,0,
+0,0,0,0,0,0,0,0,0,0,0,0,849,850,851,852,0,873,874,875,876,849,850,851,852,849,850,851,852,0,
+0,0,0,0,0,0,0,0,0,0,0,0,853,854,855,856,0,877,878,879,880,853,854,855,856,853,854,855,856,0,
+0,0,0,0,0,0,0,0,0,0,0,0,857,858,859,860,0,881,882,883,884,857,858,859,860,857,858,859,860,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,885,886,887,888,843,844,863,864,861,862,863,864,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,845,846,847,848,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,849,850,851,852,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,853,854,855,856,0,0,137,138,138,138,142,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,857,858,859,860,0,0,151,156,157,158,160,
+137,138,139,140,141,138,139,140,0,0,0,0,0,0,139,140,141,138,139,140,141,138,139,140,141,169,170,175,176,178,
+155,156,157,156,157,156,157,158,159,156,157,158,159,156,157,158,159,156,157,158,159,156,157,158,159,187,188,40,38,0,
+155,174,175,174,175,174,175,176,177,174,175,176,177,174,175,176,177,174,175,176,177,174,175,176,177,205,206,58,56,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,869,870,871,872,0,0,0,0,
+91,92,92,92,75,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,873,874,875,876,0,0,0,0,
+538,538,538,538,133,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,877,878,879,880,0,0,0,0,
+0,0,538,538,538,37,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,881,882,883,884,0,0,0,0,
+0,0,538,538,538,37,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,885,886,887,888,0,0,0,0,
+538,538,538,538,538,37,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+538,538,538,538,538,127,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="5" name="Rutas_Patrulla">
+  <object id="9" name="Ruta con estados" x="96" y="254">
+   <properties>
+    <property name="chase_speed" type="float" value="110"/>
+    <property name="detection_radius" type="float" value="140"/>
+    <property name="lose_radius" type="float" value="220"/>
+    <property name="patrol_type" value="state_machine"/>
+    <property name="speed" type="float" value="50"/>
+    <property name="unit_type" value="black"/>
+    <property name="enemy_type" value="monk"/>
+   </properties>
+   <polyline points="0,0 230,0 230,57 0,57"/>
+  </object>
+  <object id="10" name="Ruta de waypoints" x="550.785" y="412.265">
+   <properties>
+    <property name="chase_speed" type="float" value="110"/>
+    <property name="detection_radius" type="float" value="140"/>
+    <property name="lose_radius" type="float" value="220"/>
+    <property name="patrol_type" value="waypoints"/>
+    <property name="speed" type="float" value="70"/>
+    <property name="unit_type" value="black"/>
+    <property name="enemy_type" value="pawn"/>
+   </properties>
+   <polyline points="-340.785,49.8431 -339.636,185.544 321.415,188.735 378.015,33.7353"/>
+  </object>
+  <object id="11" name="Segmento horizontal" x="501" y="181">
+   <properties>
+    <property name="axis" value="horizontal"/>
+    <property name="chase_speed" type="float" value="110"/>
+    <property name="detection_radius" type="float" value="140"/>
+    <property name="lose_radius" type="float" value="220"/>
+    <property name="patrol_type" value="segment"/>
+    <property name="speed" type="float" value="60"/>
+    <property name="unit_type" value="black"/>
+    <property name="enemy_type" value="warrior"/>
+   </properties>
+   <polyline points="0,0 319,0"/>
+  </object>
+  <object id="31" name="Oveja del pueblo" x="400" y="476">
+   <properties>
+    <property name="patrol_type" value="segment"/>
+    <property name="axis" value="horizontal"/>
+    <property name="unit_type" value="neutral"/>
+    <property name="enemy_type" value="sheep"/>
+    <property name="speed" type="float" value="32"/>
+    <property name="chase_speed" type="float" value="77"/>
+    <property name="detection_radius" type="float" value="150"/>
+    <property name="lose_radius" type="float" value="240"/>
+   </properties>
+   <polyline points="0,0 120,0"/>
+  </object>
+ </objectgroup>
+ <objectgroup id="4" name="Colisiones">
+  <object id="5" x="5.1665" y="347.292" width="780.667" height="62.75"/>
+  <object id="6" x="811.167" y="280.292" width="151.667" height="5.41667"/>
+  <object id="12" x="1.6665" y="5.625" width="957.667" height="10.75"/>
+  <object id="13" x="960.557" y="-4.31887" width="284.659" height="9.74629" rotation="90.0266"/>
+  <object id="14" x="-201.33" y="223.127" width="284.659" height="9.74629" rotation="90.0266"/>
+  <object id="15" x="14.6942" y="3.12594" width="335.66" height="9.74629" rotation="90.0266"/>
+  <object id="16" x="400" y="64" width="90" height="88"/>
+  <object id="17" x="576" y="61" width="77" height="90"/>
+  <object id="18" x="696" y="72" width="76" height="82"/>
+  <object id="19" x="828" y="67" width="82" height="82"/>
+  <object id="20" x="628" y="232" width="84" height="66"/>
+  <object id="21" x="720" y="430" width="94" height="110"/>
+  <object id="22" x="21" y="80" width="152" height="132"/>
+ </objectgroup>
+ <objectgroup id="6" name="Objetos">
+  <object id="23" name="Botiquín" x="300" y="300" width="28" height="28">
+   <properties><property name="item_type" value="medkit"/><property name="amount" type="int" value="1"/></properties>
+  </object>
+  <object id="24" name="Munición" x="600" y="260" width="28" height="28">
+   <properties><property name="item_type" value="ammo"/><property name="amount" type="int" value="8"/></properties>
+  </object>
+  <object id="25" name="Llave" x="820" y="500" width="28" height="28">
+   <properties><property name="item_type" value="key"/><property name="amount" type="int" value="1"/></properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="7" name="Mecanismos">
+  <object id="26" name="Palanca 1" x="90" y="300" width="32" height="32">
+   <properties><property name="mechanism" value="switch"/><property name="puzzle_index" type="int" value="1"/></properties>
+  </object>
+  <object id="27" name="Palanca 2" x="390" y="300" width="32" height="32">
+   <properties><property name="mechanism" value="switch"/><property name="puzzle_index" type="int" value="2"/></properties>
+  </object>
+  <object id="28" name="Palanca 3" x="780" y="300" width="32" height="32">
+   <properties><property name="mechanism" value="switch"/><property name="puzzle_index" type="int" value="3"/></properties>
+  </object>
+  <object id="29" name="Puerta" x="900" y="310" width="32" height="96">
+   <properties><property name="mechanism" value="door"/><property name="requires_key" type="bool" value="true"/></properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="8" name="Salidas">
+  <object id="32" name="Salida al rio" x="820" y="310" width="80" height="96"/>
+ </objectgroup>
+</map>

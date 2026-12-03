@@ -11,18 +11,22 @@ import pytmx
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MAP_PATH = ROOT / "assets" / "maps" / "camp.tmx"
+MAPS_DIR = ROOT / "assets" / "maps"
+DEFAULT_MAP_FILENAME = "camp.tmx"
 PATROL_LAYER_NAME = "Rutas_Patrulla"
 
 PatrolType = Literal["segment", "waypoints", "state_machine"]
 PatrolAxis = Literal["horizontal", "vertical"]
+EnemyType = Literal["warrior", "archer", "lancer", "monk", "pawn", "sheep"]
+ItemType = Literal["medkit", "ammo", "key", "powerup", "meat", "gold"]
 
 
 @dataclass(frozen=True)
 class PatrolRoute:
     name: str
     patrol_type: PatrolType
-    unit_type: Literal["red", "black"]
+    unit_type: Literal["red", "black", "neutral"]
+    enemy_type: EnemyType
     points: tuple[tuple[float, float], ...]
     speed: float
     detection_radius: float
@@ -31,14 +35,39 @@ class PatrolRoute:
     axis: PatrolAxis | None = None
 
 
+@dataclass(frozen=True)
+class MapItem:
+    item_type: ItemType
+    amount: int
+    rect: pygame.Rect
+
+
+@dataclass
+class Mechanism:
+    name: str
+    mechanism_type: Literal["switch", "door"]
+    rect: pygame.Rect
+    puzzle_index: int | None = None
+    requires_key: bool = False
+    active: bool = False
+
+
+@dataclass(frozen=True)
+class ExitZone:
+    name: str
+    rect: pygame.Rect
+
+
 class TiledMap:
-    def __init__(self):
-        if not MAP_PATH.exists():
+    def __init__(self, map_filename: str = DEFAULT_MAP_FILENAME):
+        self.map_filename = map_filename
+        map_path = MAPS_DIR / map_filename
+        if not map_path.exists():
             raise FileNotFoundError(
-                f"No se encontró el mapa: {MAP_PATH}"
+                f"No se encontró el mapa: {map_path}"
             )
 
-        self.tmx = pytmx.util_pygame.load_pygame(str(MAP_PATH))
+        self.tmx = pytmx.util_pygame.load_pygame(str(map_path))
 
         self.width = self.tmx.width * self.tmx.tilewidth
         self.height = self.tmx.height * self.tmx.tileheight
@@ -48,7 +77,7 @@ class TiledMap:
 
         if "Colisiones" not in self.tmx.layernames:
             raise ValueError(
-                "No existe una capa llamada 'Colisiones' en camp.tmx."
+                f"No existe una capa llamada 'Colisiones' en {map_filename}."
             )
 
         collision_layer = self.tmx.get_layer_by_name("Colisiones")
@@ -64,11 +93,194 @@ class TiledMap:
                 self.collision_rects.append(rect)
 
         self.patrol_routes = self._load_patrol_routes()
+        self.level_name = self.tmx.properties.get(
+            "level_name", Path(map_filename).stem.replace("_", " ").title()
+        )
+        self.tutorial = self.tmx.properties.get("tutorial", "")
+        self.items = self._load_items()
+        self.item_images = self._load_item_images()
+        self.mechanisms = self._load_mechanisms()
+        self.exit_zones = self._load_exit_zones()
+        self.object_font = pygame.font.SysFont("monospace", 18, bold=True)
+        self.animation_elapsed = 0.0
+        sequence = self.tmx.properties.get("puzzle_sequence", "")
+        self.puzzle_sequence = tuple(
+            int(index.strip())
+            for index in sequence.split(",")
+            if index.strip()
+        )
+        self.puzzle_progress: list[int] = []
+        self.puzzle_solved = not self.puzzle_sequence
+        self.door_open = not any(
+            mechanism.mechanism_type == "door"
+            for mechanism in self.mechanisms
+        )
+
+    @property
+    def can_advance(self) -> bool:
+        return self.puzzle_solved and self.door_open
+
+    def _load_items(self) -> list[MapItem]:
+        if "Objetos" not in self.tmx.layernames:
+            return []
+
+        items = []
+        for obj in self.tmx.get_layer_by_name("Objetos"):
+            properties = obj.properties
+            item_type = properties.get("item_type")
+            if item_type not in (
+                "medkit",
+                "ammo",
+                "key",
+                "powerup",
+                "meat",
+                "gold",
+            ):
+                raise ValueError(
+                    f"El objeto '{obj.name or obj.id}' tiene item_type inválido."
+                )
+            try:
+                amount = int(properties.get("amount", 1))
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"El objeto '{obj.name or obj.id}' necesita amount entero."
+                ) from error
+            if amount <= 0 or obj.width <= 0 or obj.height <= 0:
+                raise ValueError(
+                    f"El objeto '{obj.name or obj.id}' necesita tamaño y amount "
+                    "mayores que cero."
+                )
+            items.append(
+                MapItem(
+                    item_type=item_type,
+                    amount=amount,
+                    rect=pygame.Rect(
+                        round(obj.x),
+                        round(obj.y),
+                        round(obj.width),
+                        round(obj.height),
+                    ),
+                )
+            )
+        return items
+
+    @staticmethod
+    def _load_item_images():
+        resource_root = ROOT / "assets" / "maps" / "resource"
+        meat_path = resource_root / "Meat" / "Meat Resource" / "Meat Resource.png"
+        gold_root = resource_root / "Gold" / "Gold Stones"
+        meat = pygame.image.load(str(meat_path)).convert_alpha()
+        gold = [
+            pygame.image.load(str(gold_root / f"Gold Stone {index}.png"))
+            .convert_alpha()
+            for index in range(1, 7)
+        ]
+        return {
+            "meat": pygame.transform.scale(meat, (28, 28)),
+            "gold": [
+                pygame.transform.scale(image, (28, 28))
+                for image in gold
+            ],
+        }
+
+    def add_item_drop(
+        self,
+        item_type: ItemType,
+        position: tuple[float, float],
+        amount: int = 1,
+    ) -> None:
+        if item_type not in (
+            "medkit",
+            "ammo",
+            "key",
+            "powerup",
+            "meat",
+            "gold",
+        ):
+            raise ValueError(f"Tipo de objeto desconocido: {item_type}")
+        if amount <= 0:
+            raise ValueError("La cantidad del objeto debe ser mayor que cero.")
+        self.items.append(
+            MapItem(
+                item_type,
+                amount,
+                pygame.Rect(
+                    round(position[0] - 14),
+                    round(position[1] - 14),
+                    28,
+                    28,
+                ),
+            )
+        )
+
+    def _load_mechanisms(self) -> list[Mechanism]:
+        if "Mecanismos" not in self.tmx.layernames:
+            return []
+
+        mechanisms = []
+        for obj in self.tmx.get_layer_by_name("Mecanismos"):
+            properties = obj.properties
+            mechanism_type = properties.get("mechanism")
+            if mechanism_type not in ("switch", "door"):
+                raise ValueError(
+                    f"El mecanismo '{obj.name or obj.id}' tiene tipo inválido."
+                )
+            puzzle_index = properties.get("puzzle_index")
+            if mechanism_type == "switch":
+                try:
+                    puzzle_index = int(puzzle_index)
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"La palanca '{obj.name or obj.id}' necesita "
+                        "'puzzle_index' entero."
+                    ) from error
+            mechanisms.append(
+                Mechanism(
+                    name=obj.name or f"Mecanismo {obj.id}",
+                    mechanism_type=mechanism_type,
+                    puzzle_index=puzzle_index,
+                    requires_key=(
+                        str(properties.get("requires_key", "false")).lower()
+                        == "true"
+                    ),
+                    rect=pygame.Rect(
+                        round(obj.x),
+                        round(obj.y),
+                        round(obj.width),
+                        round(obj.height),
+                    ),
+                )
+            )
+        return mechanisms
+
+    def _load_exit_zones(self) -> list[ExitZone]:
+        if "Salidas" not in self.tmx.layernames:
+            return []
+
+        zones = []
+        for obj in self.tmx.get_layer_by_name("Salidas"):
+            if obj.width <= 0 or obj.height <= 0:
+                raise ValueError(
+                    f"La salida '{obj.name or obj.id}' necesita ancho y alto."
+                )
+            zones.append(
+                ExitZone(
+                    obj.name or "Salida",
+                    pygame.Rect(
+                        round(obj.x),
+                        round(obj.y),
+                        round(obj.width),
+                        round(obj.height),
+                    ),
+                )
+            )
+        return zones
 
     def _load_patrol_routes(self) -> list[PatrolRoute]:
         if PATROL_LAYER_NAME not in self.tmx.layernames:
             raise ValueError(
-                f"No existe una capa llamada '{PATROL_LAYER_NAME}' en camp.tmx."
+                f"No existe una capa llamada '{PATROL_LAYER_NAME}' "
+                f"en {self.map_filename}."
             )
 
         routes = []
@@ -99,9 +311,27 @@ class TiledMap:
                 )
 
             unit_type = properties.get("unit_type")
-            if unit_type not in ("red", "black"):
+            if unit_type not in ("red", "black", "neutral"):
                 raise ValueError(
-                    f"La ruta '{name}' debe tener unit_type: 'red' o 'black'."
+                    f"La ruta '{name}' debe tener unit_type: "
+                    "'red', 'black' o 'neutral'."
+                )
+            enemy_type = properties.get("enemy_type", "warrior")
+            if enemy_type not in (
+                "warrior",
+                "archer",
+                "lancer",
+                "monk",
+                "pawn",
+                "sheep",
+            ):
+                raise ValueError(
+                    f"La ruta '{name}' debe tener un enemy_type válido."
+                )
+            if (enemy_type == "sheep") != (unit_type == "neutral"):
+                raise ValueError(
+                    f"La ruta '{name}' debe usar unit_type 'neutral' "
+                    "solo para ovejas."
                 )
 
             speed = self._positive_property(properties, "speed", name)
@@ -155,6 +385,7 @@ class TiledMap:
                     name=name,
                     patrol_type=patrol_type,
                     unit_type=unit_type,
+                    enemy_type=enemy_type,
                     points=points,
                     speed=speed,
                     axis=axis,
@@ -283,27 +514,173 @@ class TiledMap:
                 )
         return []
 
-    def draw(self, surface):
+    def update(self, dt: float) -> None:
+        self.animation_elapsed += dt
+
+    def _tile_image(self, gid: int):
+        properties = self.tmx.get_tile_properties_by_gid(gid) or {}
+        frames = properties.get("frames", [])
+        if not frames:
+            return self.tmx.get_tile_image_by_gid(gid)
+
+        duration = sum(frame.duration for frame in frames)
+        frame_time = int(self.animation_elapsed * 1000) % duration
+        for frame in frames:
+            if frame_time < frame.duration:
+                return self.tmx.get_tile_image_by_gid(frame.gid)
+            frame_time -= frame.duration
+        return self.tmx.get_tile_image_by_gid(frames[-1].gid)
+
+    def draw(self, surface, offset: tuple[int, int] = (0, 0)):
         """Dibuja las capas de tiles del mapa."""
-        
         for layer in self.tmx.visible_layers:
             if isinstance(layer, pytmx.TiledTileLayer):
-                for x, y, image in layer.tiles():
-                    if image is not None:
+                for x, y, gid in layer.iter_data():
+                    if gid:
+                        image = self._tile_image(gid)
                         surface.blit(
                             image,
                             (
-                                x * self.tmx.tilewidth,
-                                y * self.tmx.tileheight,
+                                x * self.tmx.tilewidth - offset[0],
+                                y * self.tmx.tileheight - offset[1],
                             ),
-                            
                         )
+            elif (
+                isinstance(layer, pytmx.TiledObjectGroup)
+                and layer.name == "Decoraciones"
+            ):
+                for obj in layer:
+                    if not obj.gid or not obj.visible or obj.image is None:
+                        continue
+                    image = obj.image
+                    width = round(obj.width) or image.get_width()
+                    height = round(obj.height) or image.get_height()
+                    if image.get_size() != (width, height):
+                        image = pygame.transform.scale(image, (width, height))
+                    rect = image.get_rect(
+                        bottomleft=(
+                            round(obj.x - offset[0]),
+                            round(obj.y - offset[1]),
+                        )
+                    )
+                    surface.blit(image, rect)
 
-    
+    def draw_objects(
+        self,
+        surface,
+        offset: tuple[int, int] = (0, 0),
+        exit_enabled: bool = False,
+    ):
+        for zone in self.exit_zones:
+            rect = zone.rect.move(-offset[0], -offset[1])
+            color = (90, 225, 125) if exit_enabled else (235, 190, 75)
+            overlay = pygame.Surface(rect.size, pygame.SRCALPHA)
+            overlay.fill((*color, 45))
+            surface.blit(overlay, rect.topleft)
+            pygame.draw.rect(surface, color, rect, width=3, border_radius=5)
+            label = self.object_font.render("SALIDA", True, color)
+            surface.blit(label, label.get_rect(center=rect.center))
+
+        item_colors = {
+            "medkit": (220, 65, 75),
+            "ammo": (235, 190, 60),
+            "key": (240, 220, 110),
+            "powerup": (95, 190, 245),
+        }
+        item_symbols = {"medkit": "+", "ammo": "A", "key": "K", "powerup": "P"}
+        for item in self.items:
+            rect = item.rect.move(-offset[0], -offset[1])
+            if item.item_type == "meat":
+                surface.blit(self.item_images["meat"], rect)
+                continue
+            if item.item_type == "gold":
+                image_index = (item.rect.x // 32 + item.rect.y // 32) % 6
+                surface.blit(self.item_images["gold"][image_index], rect)
+                continue
+            pygame.draw.ellipse(surface, item_colors[item.item_type], rect)
+            label = self.object_font.render(
+                item_symbols[item.item_type],
+                True,
+                (20, 24, 28),
+            )
+            surface.blit(label, label.get_rect(center=rect.center))
+
+        for mechanism in self.mechanisms:
+            if mechanism.mechanism_type == "door" and self.door_open:
+                continue
+            rect = mechanism.rect.move(-offset[0], -offset[1])
+            color = (
+                (75, 210, 115)
+                if mechanism.active
+                else (205, 145, 55)
+                if mechanism.mechanism_type == "switch"
+                else (105, 65, 45)
+            )
+            pygame.draw.rect(surface, color, rect)
+            pygame.draw.rect(surface, (28, 29, 34), rect, width=2)
+
+    def interact(self, position, inventory=None) -> str | None:
+        nearby = pygame.Rect(
+            round(position[0] - 42),
+            round(position[1] - 42),
+            84,
+            84,
+        )
+        candidates = [
+            mechanism
+            for mechanism in self.mechanisms
+            if mechanism.rect.colliderect(nearby)
+        ]
+        if not candidates:
+            return "No hay ningún mecanismo cerca."
+
+        mechanism = min(
+            candidates,
+            key=lambda item: math.dist(position, item.rect.center),
+        )
+        if mechanism.mechanism_type == "door":
+            if not self.puzzle_solved:
+                return "La puerta está cerrada: resuelve el puzzle."
+            if mechanism.requires_key and (
+                inventory is None or not inventory.consume("key")
+            ):
+                return "La puerta necesita una llave."
+            self.door_open = True
+            return "Puerta abierta."
+        if mechanism.active:
+            return f"{mechanism.name} ya está activada."
+
+        if self.puzzle_sequence:
+            next_index = len(self.puzzle_progress)
+            if (
+                next_index >= len(self.puzzle_sequence)
+                or mechanism.puzzle_index != self.puzzle_sequence[next_index]
+            ):
+                self.puzzle_progress.clear()
+                for switch in self.mechanisms:
+                    if switch.mechanism_type == "switch":
+                        switch.active = False
+                return "Orden incorrecto. El puzzle se reinició."
+            self.puzzle_progress.append(mechanism.puzzle_index)
+            mechanism.active = True
+            if len(self.puzzle_progress) == len(self.puzzle_sequence):
+                self.puzzle_solved = True
+                return "Puzzle resuelto. Ahora abre la puerta con una llave."
+        else:
+            mechanism.active = True
+            self.puzzle_solved = all(
+                switch.active
+                for switch in self.mechanisms
+                if switch.mechanism_type == "switch"
+            )
+        return f"{mechanism.name} activada."
 
     def collides(self, rect):
         """Devuelve True si el rectángulo toca algún obstáculo."""
-        return any(
-            rect.colliderect(obstacle)
-            for obstacle in self.collision_rects
+        if any(rect.colliderect(obstacle) for obstacle in self.collision_rects):
+            return True
+        return not self.door_open and any(
+            mechanism.mechanism_type == "door"
+            and rect.colliderect(mechanism.rect)
+            for mechanism in self.mechanisms
         )

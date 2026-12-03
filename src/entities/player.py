@@ -1,6 +1,7 @@
 """Jugador: movimiento, animaciones, ataques, defensa, muerte y curación con carne."""
 
 from pathlib import Path
+import math
 import pygame
 from settings import (
     SPRITE_FRAME_WIDTH,
@@ -17,6 +18,9 @@ from settings import (
     PLAYER_HEAL_WATER_COST,
     PLAYER_HEAL_RATE,
 )
+from systems.audio_manager import load_sound
+from systems.game_settings import GameSettings
+from systems.inventory import Inventory
 from ui.health_bar import HealthBar
 from entities.arrow import Arrow
 
@@ -24,12 +28,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SPRITES = ROOT / "assets" / "images" / "player" / "Warrior"
 ARCHER_SPRITES = ROOT / "assets" / "images" / "player" / "Archer"
 EFFECTS = ROOT / "assets" / "images" / "effects"
-SOUNDS = ROOT / "assets" / "sounds"
 ARROW_SPRITE = ARCHER_SPRITES / "Arrow.png"
 
 
 class Player:
-    def __init__(self, x, y):
+    def __init__(self, x, y, game_settings=None, audio_manager=None):
+        self.game_settings = game_settings or GameSettings()
+        self.audio_manager = audio_manager
         self.position = pygame.Vector2(x, y)
         self.speed = PLAYER_SPEED
         self.facing = "down"
@@ -40,6 +45,11 @@ class Player:
         self.healing = False
         self.is_dead = False
         self.shooting = False
+        self.jumping = False
+        self.jump_elapsed = 0.0
+        self.jump_duration = 0.55
+        self.hurt_elapsed = 0.0
+        self.powerup_elapsed = 0.0
         self.footsteps_channel = None
         self.damage_cooldown = 0.0
         self.shoot_elapsed = 0.0
@@ -63,6 +73,8 @@ class Player:
         self.water = self.max_water
         self.max_energy = 100
         self.energy = self.max_energy
+        self.inventory = Inventory()
+        self.inventory.add("ammo", 12)
         self.health_bar = HealthBar(-15, -35, 52, 8, self.max_health)
         self.sounds = {
             "attack1": self._load_sound("Sword Attack 1 Sound Effect.mp3"),
@@ -105,10 +117,84 @@ class Player:
 
     @staticmethod
     def _load_sound(filename):
-        path = SOUNDS / filename
-        if not path.exists():
-            raise FileNotFoundError(f"No se encontró el sonido: {path}")
-        return pygame.mixer.Sound(str(path))
+        return load_sound(filename)
+
+    def _key_pressed(self, keys, action, fallback):
+        key_name = self.game_settings.controls.get(action, fallback)
+        key_code = pygame.key.key_code(key_name)
+        return keys[key_code]
+
+    @property
+    def attack_damage_bonus(self):
+        return 1.5 if self.powerup_elapsed > 0 else 1.0
+
+    def jump(self):
+        if (
+            not self.is_dead
+            and not self.jumping
+            and not self.attacking
+            and not self.defending
+            and not self.healing
+            and not self.shooting
+        ):
+            self.jumping = True
+            self.jump_elapsed = 0.0
+            if self.audio_manager is not None:
+                self.audio_manager.play_effect("jump")
+
+    def use_selected_item(self):
+        item_type = self.inventory.selected_item
+        if item_type == "medkit" and (
+            self.health < self.max_health or self.water < self.max_water
+        ):
+            if self.inventory.consume(item_type):
+                self.health = min(self.max_health, self.health + 50)
+                self.water = self.max_water
+                self.health_bar.health = self.health
+                self.sounds["heal"].play()
+                return "Botiquín usado: recuperaste vida y agua."
+        elif item_type == "meat" and self.health < self.max_health:
+            if self.inventory.consume(item_type):
+                self.health = min(self.max_health, self.health + 30)
+                self.health_bar.health = self.health
+                self.sounds["heal"].play()
+                return "Comiste carne y recuperaste vida."
+        elif item_type == "powerup":
+            if self.inventory.consume(item_type):
+                self.powerup_elapsed = 20.0
+                return "Potenciador activo durante 20 segundos."
+        elif item_type == "ammo":
+            return "La munición se usa automáticamente al disparar."
+        elif item_type == "key":
+            return "Acércate a una puerta para usar la llave."
+        return "No puedes usar ese objeto ahora."
+
+    def discard_selected_item(self):
+        item_type = self.inventory.discard_selected()
+        if item_type is None:
+            return "No hay objetos para descartar."
+        return f"Descartaste: {item_type}."
+
+    def respawn(self):
+        self.is_dead = False
+        self.health = self.max_health
+        self.damage_cooldown = 0.0
+        self.hurt_elapsed = 0.0
+        self.moving = False
+        self.attacking = False
+        self.defending = False
+        self.healing = False
+        self.shooting = False
+        self.jumping = False
+        self.jump_elapsed = 0.0
+        self.attack_hit_applied = False
+        self.attack_hit_pending = False
+        self.death_frame_index = 0
+        self.death_animation_elapsed = 0.0
+        self.health_bar.health = self.health
+        self.rect.center = (round(self.position.x), round(self.position.y))
+        self._update_footsteps(False)
+        self.sounds["respawn"].play()
 
     def _update_footsteps(self, walking):
         if walking:
@@ -121,15 +207,6 @@ class Player:
             self.footsteps_channel.stop()
             self.footsteps_channel = None
 
-    def respawn(self):
-        self.is_dead = False
-        self.health = self.max_health
-        self.damage_cooldown = 0.0
-        self.death_frame_index = 0
-        self.death_animation_elapsed = 0.0
-        self.health_bar.health = self.health
-        self.sounds["respawn"].play()
-
     def take_damage(self, amount):
         if self.is_dead or self.defending or self.damage_cooldown > 0:
             return False
@@ -137,12 +214,15 @@ class Player:
         self.health = max(0, self.health - amount)
         self.health_bar.health = self.health
         self.damage_cooldown = PLAYER_DAMAGE_COOLDOWN
+        self.hurt_elapsed = 0.3
         if self.health == 0:
             self.is_dead = True
             self.death_frame_index = 0
             self.death_animation_elapsed = 0.0
             self._update_footsteps(False)
             self.sounds["death"].play()
+        elif self.audio_manager is not None:
+            self.audio_manager.play_effect("hurt")
         return True
 
     @property
@@ -244,9 +324,11 @@ class Player:
             or self.attacking
             or self.arrow_cooldown > 0
             or self.energy < PLAYER_ATTACK_ENERGY_COST
+            or self.inventory.counts["ammo"] <= 0
         ):
             return None
 
+        self.inventory.consume("ammo")
         self.energy -= PLAYER_ATTACK_ENERGY_COST
         directions = {
             "up": pygame.Vector2(0, -1),
@@ -268,9 +350,16 @@ class Player:
             ARROW_SPRITE,
         )
 
-    def update(self, dt, keys, world):
+    def update(self, dt, keys, world, blocking_enemies=()):
         self.arrow_cooldown = max(0.0, self.arrow_cooldown - dt)
         self.damage_cooldown = max(0.0, self.damage_cooldown - dt)
+        self.hurt_elapsed = max(0.0, self.hurt_elapsed - dt)
+        self.powerup_elapsed = max(0.0, self.powerup_elapsed - dt)
+        if self.jumping:
+            self.jump_elapsed += dt
+            if self.jump_elapsed >= self.jump_duration:
+                self.jumping = False
+                self.jump_elapsed = 0.0
 
         # Comprobaciones de control por teclado para Pruebas:
         if keys[pygame.K_m]:  # Simular Muerte
@@ -325,20 +414,20 @@ class Player:
             self.defending = False
 
         # Ataques (Espacio / K)
-        if keys[pygame.K_SPACE]:
+        if self._key_pressed(keys, "attack", "space"):
             self.start_attack(1)
         elif keys[pygame.K_k]:
             self.start_attack(2)
 
         direction = pygame.Vector2(0, 0)
         if not self.defending:
-            if keys[pygame.K_a] or keys[pygame.K_LEFT]:
+            if self._key_pressed(keys, "left", "a") or keys[pygame.K_LEFT]:
                 direction.x -= 1
-            if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
+            if self._key_pressed(keys, "right", "d") or keys[pygame.K_RIGHT]:
                 direction.x += 1
-            if keys[pygame.K_w] or keys[pygame.K_UP]:
+            if self._key_pressed(keys, "up", "w") or keys[pygame.K_UP]:
                 direction.y -= 1
-            if keys[pygame.K_s] or keys[pygame.K_DOWN]:
+            if self._key_pressed(keys, "down", "s") or keys[pygame.K_DOWN]:
                 direction.y += 1
 
         self.moving = direction.length_squared() > 0
@@ -358,12 +447,18 @@ class Player:
 
             previous_x = self.position.x
             self.position.x += direction.x * self.speed * dt
-            if world.collides(self.collision_rect):
+            if world.collides(self.collision_rect) or any(
+                enemy.collision_rect.colliderect(self.collision_rect)
+                for enemy in blocking_enemies
+            ):
                 self.position.x = previous_x
 
             previous_y = self.position.y
             self.position.y += direction.y * self.speed * dt
-            if world.collides(self.collision_rect):
+            if world.collides(self.collision_rect) or any(
+                enemy.collision_rect.colliderect(self.collision_rect)
+                for enemy in blocking_enemies
+            ):
                 self.position.y = previous_y
 
         # Limitar al mapa
@@ -398,7 +493,11 @@ class Player:
         elif self.healing:
             frames = self.idle_frames
         else:
-            frames = self.run_frames if self.moving else self.idle_frames
+            frames = (
+                self.run_frames
+                if self.moving or self.jumping
+                else self.idle_frames
+            )
 
         # Control de fotogramas
         if self.shooting:
@@ -434,17 +533,40 @@ class Player:
         self.rect = self.image.get_rect(center=(round(self.position.x), round(self.position.y)))
         self.health_bar.health = self.health
 
-    def draw(self, surface):
+    def draw(self, surface, offset=(0, 0)):
         if self.is_dead:
             effect = self.death_effect_frames[self.death_frame_index]
-            surface.blit(effect, effect.get_rect(center=self.rect.center))
+            center = (
+                self.rect.centerx - offset[0],
+                self.rect.centery - offset[1],
+            )
+            surface.blit(effect, effect.get_rect(center=center))
             return
 
-        surface.blit(self.image, self.rect)
+        jump_height = (
+            round(
+                math.sin(math.pi * self.jump_elapsed / self.jump_duration) * 28
+            )
+            if self.jumping
+            else 0
+        )
+        draw_rect = self.rect.move(
+            -offset[0],
+            -offset[1] - jump_height,
+        )
+        image = self.image
+        if self.hurt_elapsed > 0:
+            image = image.copy()
+            image.fill((75, 0, 0, 0), special_flags=pygame.BLEND_RGBA_ADD)
+        surface.blit(image, draw_rect)
 
         if self.healing and not self.is_dead:
             effect = self.heal_effect_frames[self.heal_frame_index]
-            surface.blit(effect, effect.get_rect(center=self.rect.center))
+            surface.blit(effect, effect.get_rect(center=draw_rect.center))
 
         # Dibujar barra de vida encima del personaje
-        self.health_bar.draw(surface, self.position.x, self.position.y - (self.scale // 2))
+        self.health_bar.draw(
+            surface,
+            self.position.x - offset[0],
+            self.position.y - offset[1] - (self.scale // 2) - jump_height,
+        )
