@@ -96,7 +96,6 @@ class TiledMap:
         self.level_name = self.tmx.properties.get(
             "level_name", Path(map_filename).stem.replace("_", " ").title()
         )
-        self.tutorial = self.tmx.properties.get("tutorial", "")
         self.items = self._load_items()
         self.item_images = self._load_item_images()
         self.mechanisms = self._load_mechanisms()

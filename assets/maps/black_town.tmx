@@ -116,7 +116,7 @@
     <property name="lose_radius" type="float" value="220"/>
     <property name="patrol_type" value="segment"/>
     <property name="speed" type="float" value="60"/>
-    <property name="unit_type" value="black"/>
+    <property name="unit_type" value="red"/>
     <property name="enemy_type" value="warrior"/>
    </properties>
    <polyline points="0,0 319,0"/>

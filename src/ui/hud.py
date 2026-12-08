@@ -1,13 +1,17 @@
 """HUD de la partida y tablero de resumen."""
 
+from pathlib import Path
+
 import pygame
 
 from systems.inventory import ITEM_LABELS
 
 
-PANEL_COLOR = (13, 18, 25, 115)
+ROOT = Path(__file__).resolve().parents[2]
+UI_ELEMENTS = ROOT / "assets" / "images" / "UI Elements"
 PANEL_BORDER = (239, 232, 210)
 TEXT_COLOR = (248, 246, 238)
+PAPER_TEXT_COLOR = (75, 53, 34)
 
 
 class GameHUD:
@@ -16,6 +20,25 @@ class GameHUD:
         self.small_font = pygame.font.SysFont("monospace", 19)
         self.title_font = pygame.font.SysFont("monospace", 38, bold=True)
         self.button_font = pygame.font.SysFont("monospace", 20, bold=True)
+        self.banner = pygame.image.load(
+            str(UI_ELEMENTS / "Banners" / "Banner.png")
+        ).convert_alpha()
+        self.regular_paper = pygame.image.load(
+            str(UI_ELEMENTS / "Papers" / "RegularPaper.png")
+        ).convert_alpha()
+        self.special_paper = pygame.image.load(
+            str(UI_ELEMENTS / "Papers" / "SpecialPaper.png")
+        ).convert_alpha()
+        self.blue_button = pygame.image.load(
+            str(UI_ELEMENTS / "Buttons" / "BigBlueButton_Regular.png")
+        ).convert_alpha()
+        self.red_button = pygame.image.load(
+            str(UI_ELEMENTS / "Buttons" / "BigRedButton_Regular.png")
+        ).convert_alpha()
+        self.small_bar_image = pygame.image.load(
+            str(UI_ELEMENTS / "Bars" / "SmallBar_Base.png")
+        ).convert_alpha()
+        self.small_bar = pygame.transform.scale(self.small_bar_image, (145, 18))
         self.menu_buttons = {}
         self.settings_rows = (
             ("volume", "Volumen"),
@@ -31,6 +54,134 @@ class GameHUD:
             ("inventory", "Inventario"),
             ("jump", "Saltar"),
         )
+
+    @staticmethod
+    def _draw_nine_slice(
+        surface,
+        image,
+        rect,
+        border=48,
+        fill_color=(239, 225, 192),
+        alpha=255,
+    ):
+        target_surface = surface
+        target_rect = rect
+        if alpha < 255:
+            target_surface = pygame.Surface(rect.size, pygame.SRCALPHA)
+            target_rect = target_surface.get_rect()
+
+        source_width, source_height = image.get_size()
+        cell_width = source_width // 5
+        cell_height = source_height // 5
+        target_border = min(
+            border,
+            cell_width,
+            cell_height,
+            rect.width // 2,
+            rect.height // 2,
+        )
+        target_surface.fill(fill_color, target_rect)
+        source_origins_x = (0, 2 * cell_width, source_width - cell_width)
+        source_origins_y = (0, 2 * cell_height, source_height - cell_height)
+        target_x = (
+            target_rect.left,
+            target_rect.left + target_border,
+            target_rect.right - target_border,
+            target_rect.right,
+        )
+        target_y = (
+            target_rect.top,
+            target_rect.top + target_border,
+            target_rect.bottom - target_border,
+            target_rect.bottom,
+        )
+
+        for row in range(3):
+            for column in range(3):
+                if row == 1 and column == 1:
+                    continue
+                source_rect = pygame.Rect(
+                    source_origins_x[column],
+                    source_origins_y[row],
+                    cell_width,
+                    cell_height,
+                )
+                patch = pygame.transform.scale(
+                    image.subsurface(source_rect),
+                    (
+                        target_x[column + 1] - target_x[column],
+                        target_y[row + 1] - target_y[row],
+                    ),
+                )
+                target_surface.blit(patch, (target_x[column], target_y[row]))
+
+        if alpha < 255:
+            target_surface.set_alpha(alpha)
+            surface.blit(target_surface, rect.topleft)
+
+    def _draw_banner_panel(self, surface, rect):
+        cell_size = 64
+        border = min(76, rect.width // 4, rect.height // 4)
+        source_origins = (cell_size, cell_size * 3, cell_size * 5)
+        target_x = (
+            rect.left,
+            rect.left + border,
+            rect.right - border,
+            rect.right,
+        )
+        target_y = (
+            rect.top,
+            rect.top + border,
+            rect.bottom - border,
+            rect.bottom,
+        )
+
+        for row in range(3):
+            for column in range(3):
+                source_rect = pygame.Rect(
+                    source_origins[column],
+                    source_origins[row],
+                    cell_size,
+                    cell_size,
+                )
+                patch = pygame.transform.scale(
+                    self.banner.subsurface(source_rect),
+                    (
+                        target_x[column + 1] - target_x[column],
+                        target_y[row + 1] - target_y[row],
+                    ),
+                )
+                surface.blit(patch, (target_x[column], target_y[row]))
+
+            for source_x, target_left in (
+                (0, rect.left),
+                (self.banner.get_width() - cell_size, rect.right - border),
+            ):
+                side = pygame.transform.scale(
+                    self.banner.subsurface(
+                        (
+                            source_x,
+                            source_origins[row],
+                            cell_size,
+                            cell_size,
+                        )
+                    ),
+                    (border, target_y[row + 1] - target_y[row]),
+                )
+                surface.blit(side, (target_left, target_y[row]))
+
+        footer = pygame.transform.scale(
+            self.banner.subsurface(
+                (
+                    0,
+                    self.banner.get_height() - cell_size,
+                    self.banner.get_width(),
+                    cell_size,
+                )
+            ),
+            (rect.width, border),
+        )
+        surface.blit(footer, (rect.left, rect.bottom - border))
 
     def _draw_text(self, surface, text, position, font=None, color=TEXT_COLOR):
         rendered = (font or self.font).render(text, True, color)
@@ -53,10 +204,16 @@ class GameHUD:
 
     def _draw_bar(self, surface, label, value, position, color):
         x, y = position
-        bar_width = 112
-        bar_height = 15
-        self._draw_text(surface, label, (x, y - 2), self.small_font)
-        bar_x = x + 112
+        bar_width = 145
+        bar_height = 18
+        self._draw_text(
+            surface,
+            label,
+            (x, y - 2),
+            self.small_font,
+            PAPER_TEXT_COLOR,
+        )
+        bar_x = x + 95
         pygame.draw.rect(
             surface,
             (34, 39, 47),
@@ -71,85 +228,160 @@ class GameHUD:
                 (bar_x + 2, y + 2, fill_width, bar_height - 4),
                 border_radius=2,
             )
-        pygame.draw.rect(
+        surface.blit(self.small_bar, (bar_x, y))
+        self._draw_text(
             surface,
-            PANEL_BORDER,
-            (bar_x, y, bar_width, bar_height),
-            width=1,
-            border_radius=3,
+            f"{round(value)}%",
+            (bar_x + bar_width + 6, y - 2),
+            self.small_font,
+            PAPER_TEXT_COLOR,
         )
 
     def draw(self, surface, remaining_seconds, lives, deaths, score,
              defeated, total_enemies, blink_time, water=100.0, energy=100.0,
              current_level=1, level_count=5, level_name="", arrows=0,
-             gold=0, level_defeated=0, level_total=0):
-        panel_width = min(912, surface.get_width() - 48)
-        panel = pygame.Surface((panel_width, 158), pygame.SRCALPHA)
-        panel.fill(PANEL_COLOR)
-        pygame.draw.rect(panel, PANEL_BORDER, panel.get_rect(), width=2)
-        panel_x = (surface.get_width() - panel_width) // 2
-        surface.blit(panel, (panel_x, 18))
-
+             gold=0, level_defeated=0, level_total=0, health=100,
+             max_health=100, has_mechanisms=False, mechanisms_ready=True,
+             exit_ready=False):
+        player_panel = pygame.Rect(18, 18, 320, 220)
+        self._draw_nine_slice(
+            surface,
+            self.regular_paper,
+            player_panel,
+            border=42,
+            alpha=175,
+        )
+        self._draw_text(
+            surface,
+            "JUGADOR",
+            (player_panel.x + 14, player_panel.y + 10),
+            self.font,
+            PAPER_TEXT_COLOR,
+        )
         for index in range(3):
             self._draw_heart(
                 surface,
-                (panel_x + 25 + index * 25, 43),
+                (
+                    player_panel.right - 82 + index * 24,
+                    player_panel.y + 23,
+                ),
                 index < lives,
             )
 
+        self._draw_bar(
+            surface,
+            "Vida",
+            health * 100 / max_health if max_health else 0,
+            (player_panel.x + 12, player_panel.y + 43),
+            (205, 62, 66),
+        )
+        self._draw_bar(
+            surface,
+            "Agua",
+            water,
+            (player_panel.x + 12, player_panel.y + 69),
+            (53, 166, 225),
+        )
+        self._draw_bar(
+            surface,
+            "Energía",
+            energy,
+            (player_panel.x + 12, player_panel.y + 95),
+            (235, 185, 68),
+        )
+
         seconds = max(0, int(remaining_seconds + 0.999))
         clock_text = f"{seconds // 60:02d}:{seconds % 60:02d}"
-        clock_color = TEXT_COLOR
+        clock_color = PAPER_TEXT_COLOR
         if remaining_seconds <= 30 and int(blink_time / 0.4) % 2 == 0:
-            clock_color = (255, 75, 75)
-        clock = self.font.render(clock_text, True, clock_color)
-        surface.blit(clock, clock.get_rect(midtop=(surface.get_width() // 2, 31)))
-
-        score_text = self.font.render(f"{score:06d}", True, TEXT_COLOR)
-        surface.blit(score_text, (panel_x + panel_width - 94, 31))
+            clock_color = (174, 45, 37)
         self._draw_text(
             surface,
-            f"Flechas: {arrows}",
-            (panel_x + 112, 34),
+            f"Tiempo: {clock_text}",
+            (player_panel.x + 14, player_panel.y + 126),
             self.small_font,
+            clock_color,
         )
         self._draw_text(
             surface,
-            f"Oro: {gold}",
-            (panel_x + 242, 34),
+            f"Flechas: {arrows}   Oro: {gold}",
+            (player_panel.x + 14, player_panel.y + 153),
             self.small_font,
+            PAPER_TEXT_COLOR,
         )
-
-        self._draw_text(surface, f"Muertes: {deaths}", (panel_x + 18, 69))
-        level_text = f"Nivel {current_level}/{level_count}"
-        if level_name:
-            level_text += f": {level_name}"
         self._draw_text(
             surface,
-            level_text,
-            (panel_x + 18, 92),
+            f"Puntos {score:06d}   Muertes {deaths}",
+            (player_panel.x + 14, player_panel.y + 180),
             self.small_font,
-        )
-        remaining = max(0, level_total - level_defeated)
-        enemy_text = (
-            f"Nivel: {level_defeated}/{level_total}  "
-            f"Restan: {remaining}  Campaña: {defeated}/{total_enemies}"
-        )
-        enemy = self.small_font.render(enemy_text, True, TEXT_COLOR)
-        surface.blit(
-            enemy,
-            enemy.get_rect(topright=(panel_x + panel_width - 18, 69)),
+            PAPER_TEXT_COLOR,
         )
 
-        pygame.draw.line(
-            surface,
-            PANEL_BORDER,
-            (panel_x + 16, 113),
-            (panel_x + panel_width - 16, 113),
-            1,
+        objective_panel_width = min(380, surface.get_width() - 40)
+        objective_panel = pygame.Rect(
+            surface.get_width() - objective_panel_width - 18,
+            18,
+            objective_panel_width,
+            164,
         )
-        self._draw_bar(surface, "agua", water, (panel_x + 18, 123), (53, 166, 225))
-        self._draw_bar(surface, "energía", energy, (panel_x + 18, 143), (235, 185, 68))
+        self._draw_nine_slice(
+            surface,
+            self.regular_paper,
+            objective_panel,
+            border=42,
+            alpha=175,
+        )
+        self._draw_text(
+            surface,
+            f"OBJETIVOS  {current_level}/{level_count}",
+            (objective_panel.x + 14, objective_panel.y + 10),
+            self.font,
+            PAPER_TEXT_COLOR,
+        )
+        self._draw_text(
+            surface,
+            level_name,
+            (objective_panel.x + 14, objective_panel.y + 40),
+            self.small_font,
+            PAPER_TEXT_COLOR,
+        )
+
+        enemies_remaining = max(0, level_total - level_defeated)
+        enemy_objective = (
+            f"Derrota hostiles: {enemies_remaining} restantes"
+            if enemies_remaining
+            else "Enemigos hostiles: completado"
+        )
+        objective_y = objective_panel.y + 68
+        self._draw_text(
+            surface,
+            enemy_objective,
+            (objective_panel.x + 14, objective_y),
+            self.small_font,
+            (75, 53, 34) if enemies_remaining else (45, 120, 67),
+        )
+        if has_mechanisms:
+            mechanism_objective = (
+                "Mecanismos: completados"
+                if mechanisms_ready
+                else "Completa los mecanismos"
+            )
+        else:
+            mechanism_objective = "Mecanismos: no requeridos"
+        self._draw_text(
+            surface,
+            mechanism_objective,
+            (objective_panel.x + 14, objective_y + 26),
+            self.small_font,
+            (45, 120, 67) if mechanisms_ready else PAPER_TEXT_COLOR,
+        )
+        self._draw_text(
+            surface,
+            "Salida: disponible" if exit_ready else "Salida: bloqueada",
+            (objective_panel.x + 14, objective_y + 52),
+            self.small_font,
+            (45, 120, 67) if exit_ready else PAPER_TEXT_COLOR,
+        )
 
     def draw_result(self, surface, state, remaining_seconds, lives, score,
                     deaths, defeated, total_enemies, water, energy,
@@ -166,15 +398,26 @@ class GameHUD:
             panel_width,
             min(540, surface.get_height() - 80),
         )
-        pygame.draw.rect(surface, (18, 23, 31), panel, border_radius=8)
-        pygame.draw.rect(surface, PANEL_BORDER, panel, width=2, border_radius=8)
+        if state == "paused":
+            self._draw_banner_panel(surface, panel)
+        else:
+            self._draw_nine_slice(
+                surface,
+                self.special_paper,
+                panel,
+                border=48,
+            )
 
         titles = {
             "paused": "PAUSA",
             "game_over": "GAME OVER",
             "victory": "VICTORIA",
         }
-        title = self.title_font.render(titles[state], True, TEXT_COLOR)
+        title = self.title_font.render(
+            titles[state],
+            True,
+            PAPER_TEXT_COLOR,
+        )
         surface.blit(
             title,
             title.get_rect(center=(panel.centerx, panel.y + 40)),
@@ -195,7 +438,11 @@ class GameHUD:
             f"Agua: {round(water)}%   Energia: {round(energy)}%",
         )
         for index, text in enumerate(summary):
-            rendered = self.small_font.render(text, True, TEXT_COLOR)
+            rendered = self.small_font.render(
+                text,
+                True,
+                PAPER_TEXT_COLOR,
+            )
             surface.blit(
                 rendered,
                 rendered.get_rect(
@@ -211,75 +458,42 @@ class GameHUD:
         if state == "paused":
             buttons.append(("resume", "Volver al juego"))
             buttons.append(("settings", "Configuración"))
-            buttons.append(("instructions", "Instrucciones"))
         buttons.append(("exit", "Salir del juego"))
 
         button_width = 300
-        button_height = 42
+        button_height = 40
         button_x = (surface.get_width() - button_width) // 2
-        first_y = panel.bottom - 42 - (len(buttons) - 1) * 48
+        summary_bottom = (
+            panel.y
+            + 86
+            + (len(summary) - 1) * 24
+            + self.small_font.get_linesize() // 2
+        )
+        first_y = summary_bottom + 24
         for index, (action, label) in enumerate(buttons):
             rect = pygame.Rect(
                 button_x,
-                first_y + index * 48,
+                first_y + index * 46,
                 button_width,
                 button_height,
             )
-            pygame.draw.rect(surface, (49, 64, 78), rect, border_radius=6)
-            pygame.draw.rect(surface, PANEL_BORDER, rect, width=1, border_radius=6)
+            button_image = (
+                self.red_button if action == "exit" else self.blue_button
+            )
+            self._draw_nine_slice(
+                surface,
+                button_image,
+                rect,
+                border=48,
+                fill_color=(
+                    (190, 68, 61)
+                    if action == "exit"
+                    else (58, 143, 157)
+                ),
+            )
             rendered = self.button_font.render(label, True, TEXT_COLOR)
             surface.blit(rendered, rendered.get_rect(center=rect.center))
             self.menu_buttons[action] = rect
-
-    def draw_instructions(self, surface):
-        veil = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
-        veil.fill((0, 0, 0, 190))
-        surface.blit(veil, (0, 0))
-
-        panel_width = min(800, surface.get_width() - 48)
-        panel_height = min(500, surface.get_height() - 64)
-        panel = pygame.Rect(
-            (surface.get_width() - panel_width) // 2,
-            (surface.get_height() - panel_height) // 2,
-            panel_width,
-            panel_height,
-        )
-        pygame.draw.rect(surface, (18, 23, 31), panel, border_radius=8)
-        pygame.draw.rect(surface, PANEL_BORDER, panel, width=2, border_radius=8)
-
-        title = self.title_font.render("INSTRUCCIONES", True, TEXT_COLOR)
-        surface.blit(title, title.get_rect(center=(panel.centerx, panel.y + 42)))
-        instructions = (
-            "Movimiento: WASD o flechas",
-            "Ataque: Espacio o K; disparar: F; saltar: X",
-            "Defender: J; curarse con agua: H",
-            "Interactuar: E; abrir inventario: I",
-            "Inventario: flechas para elegir, E para usar, Q para descartar",
-            "Derrota a todos los enemigos para habilitar la salida.",
-            "Luego entra en el area verde SALIDA para cambiar de mapa.",
-            "Resuelve los mecanismos de cada nivel cuando sea necesario.",
-            "Botiquin: restaura vida y agua. Carne: recupera vida.",
-        )
-        for index, text in enumerate(instructions):
-            rendered = self.small_font.render(text, True, TEXT_COLOR)
-            surface.blit(
-                rendered,
-                rendered.get_rect(
-                    center=(
-                        panel.centerx,
-                        panel.y + 110 + index * 36,
-                    )
-                ),
-            )
-        footer = self.small_font.render(
-            "Esc o Enter: volver al menu de pausa",
-            True,
-            PANEL_BORDER,
-        )
-        surface.blit(
-            footer,
-            footer.get_rect(center=(panel.centerx, panel.bottom - 34)),
-        )
 
     def draw_inventory(self, surface, inventory):
         veil = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
@@ -291,9 +505,17 @@ class GameHUD:
             600,
             440,
         )
-        pygame.draw.rect(surface, (18, 23, 31), panel, border_radius=8)
-        pygame.draw.rect(surface, PANEL_BORDER, panel, width=2, border_radius=8)
-        title = self.title_font.render("INVENTARIO", True, TEXT_COLOR)
+        self._draw_nine_slice(
+            surface,
+            self.regular_paper,
+            panel,
+            border=48,
+        )
+        title = self.title_font.render(
+            "INVENTARIO",
+            True,
+            PAPER_TEXT_COLOR,
+        )
         surface.blit(title, title.get_rect(center=(panel.centerx, panel.y + 42)))
         items = inventory.available_items
         if not items:
@@ -325,13 +547,6 @@ class GameHUD:
             self.small_font,
         )
 
-    def draw_tutorial(self, surface, message):
-        panel = pygame.Rect(24, surface.get_height() - 70, surface.get_width() - 48, 48)
-        pygame.draw.rect(surface, (13, 18, 25, 210), panel, border_radius=6)
-        pygame.draw.rect(surface, PANEL_BORDER, panel, width=1, border_radius=6)
-        rendered = self.small_font.render(message, True, TEXT_COLOR)
-        surface.blit(rendered, rendered.get_rect(center=panel.center))
-
     def draw_message(self, surface, message):
         rendered = self.small_font.render(message, True, TEXT_COLOR)
         panel = rendered.get_rect(midbottom=(surface.get_width() // 2, surface.get_height() - 82))
@@ -351,9 +566,17 @@ class GameHUD:
             panel_width,
             surface.get_height() - 64,
         )
-        pygame.draw.rect(surface, (18, 23, 31), panel, border_radius=8)
-        pygame.draw.rect(surface, PANEL_BORDER, panel, width=2, border_radius=8)
-        title = self.title_font.render("CONFIGURACIÓN", True, TEXT_COLOR)
+        self._draw_nine_slice(
+            surface,
+            self.regular_paper,
+            panel,
+            border=48,
+        )
+        title = self.title_font.render(
+            "CONFIGURACIÓN",
+            True,
+            PAPER_TEXT_COLOR,
+        )
         surface.blit(title, title.get_rect(center=(panel.centerx, panel.y + 35)))
 
         for index, (option, label) in enumerate(self.settings_rows):

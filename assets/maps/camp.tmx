@@ -2,7 +2,6 @@
 <map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="0" nextlayerid="12" nextobjectid="88">
  <properties>
   <property name="level_name" value="Camp"/>
-  <property name="tutorial" value="WASD o flechas: moverse. Espacio: atacar; F: disparar. E: interactuar; I: inventario."/>
  </properties>
  <tileset firstgid="1" source="../tilesets/Tilemap_color1.tsx"/>
  <tileset firstgid="217" source="../tilesets/Tree1.tsx"/>

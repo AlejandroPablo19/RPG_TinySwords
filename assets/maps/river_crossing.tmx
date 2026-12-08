@@ -76,7 +76,7 @@
   <object id="10" name="Guardia del oeste" x="220" y="260">
    <properties>
     <property name="patrol_type" value="segment" />
-    <property name="unit_type" value="black" />
+    <property name="unit_type" value="red" />
     <property name="enemy_type" value="warrior" />
     <property name="speed" value="55.0" type="float" />
     <property name="chase_speed" value="100.0" type="float" />

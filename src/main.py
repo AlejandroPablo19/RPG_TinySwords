@@ -48,6 +48,9 @@ def main():
             )
         )
 
+    def count_hostile_enemies(enemies):
+        return sum(enemy.enemy_type != "sheep" for enemy in enemies)
+
     def choose_spawn(world, preferred=None):
         candidates = [preferred] if preferred is not None else []
         candidates.extend(
@@ -99,10 +102,10 @@ def main():
     arrow_group = pygame.sprite.Group()
     stats = GameStats(
         lives=PLAYER_LIVES,
-        enemies_total=len(enemy_group),
-        level_enemies_total=len(enemy_group),
+        enemies_total=count_hostile_enemies(enemy_group),
+        level_enemies_total=count_hostile_enemies(enemy_group),
     )
-    stage_enemy_count = len(enemy_group)
+    stage_enemy_count = count_hostile_enemies(enemy_group)
     exit_armed = False
     audio.play_level_music(stats.current_level)
 
@@ -112,7 +115,6 @@ def main():
     result_sound_played = False
     selected_setting = 0
     waiting_for_key = False
-    tutorial_elapsed = 0.0
     message = ""
     message_elapsed = 0.0
     running = True
@@ -126,15 +128,16 @@ def main():
         drop_type = "meat" if enemy.enemy_type == "sheep" else "gold"
         world.add_item_drop(drop_type, (enemy.x, enemy.y))
         enemy.begin_death()
-        stats.score += ENEMY_SCORE
-        stats.enemies_defeated += 1
-        stats.level_enemies_defeated += 1
+        if enemy.enemy_type != "sheep":
+            stats.score += ENEMY_SCORE
+            stats.enemies_defeated += 1
+            stats.level_enemies_defeated += 1
 
     def start_campaign():
         nonlocal current_level_index, world, enemy_group, camera, spawn
         nonlocal player, arrow_group, stats, stage_enemy_count, death_counted
         nonlocal respawn_elapsed, exit_armed
-        nonlocal game_state, tutorial_elapsed, result_sound_played
+        nonlocal game_state, result_sound_played
         if player.footsteps_channel is not None:
             player._update_footsteps(False)
         current_level_index = 0
@@ -144,14 +147,13 @@ def main():
         stats = GameStats(
             lives=PLAYER_LIVES,
             current_level=1,
-            enemies_total=len(enemy_group),
-            level_enemies_total=len(enemy_group),
+            enemies_total=count_hostile_enemies(enemy_group),
+            level_enemies_total=count_hostile_enemies(enemy_group),
         )
-        stage_enemy_count = len(enemy_group)
+        stage_enemy_count = count_hostile_enemies(enemy_group)
         exit_armed = False
         death_counted = False
         respawn_elapsed = 0.0
-        tutorial_elapsed = 0.0
         result_sound_played = False
         audio.play_level_music(stats.current_level)
         game_state = "playing"
@@ -244,11 +246,6 @@ def main():
                         set_message(player.use_selected_item())
                     continue
 
-                if game_state == "instructions":
-                    if event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
-                        game_state = "paused"
-                    continue
-
                 if event.key == pygame.K_ESCAPE:
                     if game_state == "paused":
                         game_state = "playing"
@@ -313,8 +310,6 @@ def main():
                             game_state = "playing"
                         elif action == "settings":
                             game_state = "settings"
-                        elif action == "instructions":
-                            game_state = "instructions"
                         elif action == "restart":
                             start_campaign()
                         elif action == "exit":
@@ -332,7 +327,6 @@ def main():
                 time_limit,
                 stats.elapsed_time + dt,
             )
-            tutorial_elapsed += dt
             message_elapsed = max(0.0, message_elapsed - dt)
             keys = pygame.key.get_pressed()
             player.update(dt, keys, world, enemy_group)
@@ -413,7 +407,8 @@ def main():
                 respawn_elapsed = 0.0
 
             stage_cleared = (
-                stage_enemy_count > 0 and len(enemy_group) == 0
+                stage_enemy_count > 0
+                and stats.level_enemies_defeated >= stage_enemy_count
             )
             exit_ready = stage_cleared and world.can_advance
             player_in_exit = any(
@@ -439,15 +434,15 @@ def main():
                         current_level_index
                     )
                     stats.current_level = current_level_index + 1
-                    stage_enemy_count = len(enemy_group)
+                    stage_enemy_count = count_hostile_enemies(enemy_group)
                     exit_armed = False
                     stats.enemies_total += stage_enemy_count
                     stats.level_enemies_defeated = 0
                     stats.level_enemies_total = stage_enemy_count
+                    stats.elapsed_time = 0.0
                     player.position.update(spawn)
                     player.rect.center = (round(spawn[0]), round(spawn[1]))
                     arrow_group.empty()
-                    tutorial_elapsed = 0.0
                     audio.play_level_music(stats.current_level)
                     set_message(f"Nivel {stats.current_level}: {world.level_name}")
                 else:
@@ -481,7 +476,7 @@ def main():
         world.draw(screen, offset)
         exit_enabled = (
             stage_enemy_count > 0
-            and len(enemy_group) == 0
+            and stats.level_enemies_defeated >= stage_enemy_count
             and world.can_advance
         )
         world.draw_objects(screen, offset, exit_enabled)
@@ -493,6 +488,11 @@ def main():
 
         time_limit = MATCH_DURATION + stats.time_bonus
         remaining_time = max(0, time_limit - stats.elapsed_time)
+        exit_ready = (
+            stage_enemy_count > 0
+            and stats.level_enemies_defeated >= stage_enemy_count
+            and world.can_advance
+        )
         hud.draw(
             screen,
             remaining_time,
@@ -511,9 +511,12 @@ def main():
             stats.gold,
             stats.level_enemies_defeated,
             stats.level_enemies_total,
+            health=player.health,
+            max_health=player.max_health,
+            has_mechanisms=bool(world.mechanisms),
+            mechanisms_ready=world.can_advance,
+            exit_ready=exit_ready,
         )
-        if world.tutorial and tutorial_elapsed < 14:
-            hud.draw_tutorial(screen, world.tutorial)
         if message and message_elapsed > 0:
             hud.draw_message(screen, message)
 
@@ -546,9 +549,6 @@ def main():
                 selected_setting,
                 waiting_for_key,
             )
-        elif game_state == "instructions":
-            hud.draw_instructions(screen)
-
         pygame.display.flip()
 
     audio.stop()

@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="40" height="26" tilewidth="32" tileheight="32" infinite="0" nextlayerid="8" nextobjectid="101">
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="40" height="26" tilewidth="32" tileheight="32" infinite="0" nextlayerid="8" nextobjectid="107">
  <properties>
   <property name="level_name" value="Campo de las ovejas" />
-  <property name="tutorial" value="Las ovejas no atacan. Derribalas para obtener carne y usala desde el inventario para recuperar vida." />
+  <property name="tutorial" value="Derrota a las unidades rojas y negras para avanzar. Las ovejas son opcionales; sueltan carne." />
  </properties>
  <tileset firstgid="1" source="../tilesets/Grass_Field.tsx" />
  <tileset firstgid="22" source="../tilesets/Resource_Objects.tsx" />
@@ -104,6 +104,80 @@
     <property name="lose_radius" value="240.0" type="float" />
    </properties>
    <polyline points="0,0 0,130 -130,130" />
+  </object>
+  <object id="13" name="Guardia rojo del claro" x="300" y="180">
+   <properties>
+    <property name="patrol_type" value="segment" />
+    <property name="unit_type" value="red" />
+    <property name="enemy_type" value="warrior" />
+    <property name="speed" value="48.0" type="float" />
+    <property name="chase_speed" value="105.0" type="float" />
+    <property name="detection_radius" value="180.0" type="float" />
+    <property name="lose_radius" value="270.0" type="float" />
+    <property name="axis" value="horizontal" />
+   </properties>
+   <polyline points="0,0 140,0" />
+  </object>
+  <object id="14" name="Arquero negro del bosque" x="540" y="160">
+   <properties>
+    <property name="patrol_type" value="waypoints" />
+    <property name="unit_type" value="black" />
+    <property name="enemy_type" value="archer" />
+    <property name="speed" value="40.0" type="float" />
+    <property name="chase_speed" value="100.0" type="float" />
+    <property name="detection_radius" value="220.0" type="float" />
+    <property name="lose_radius" value="320.0" type="float" />
+   </properties>
+   <polyline points="0,0 100,0 100,70 0,70" />
+  </object>
+  <object id="15" name="Lancero rojo de la colina" x="180" y="560">
+   <properties>
+    <property name="patrol_type" value="state_machine" />
+    <property name="unit_type" value="red" />
+    <property name="enemy_type" value="lancer" />
+    <property name="speed" value="48.0" type="float" />
+    <property name="chase_speed" value="110.0" type="float" />
+    <property name="detection_radius" value="180.0" type="float" />
+    <property name="lose_radius" value="270.0" type="float" />
+   </properties>
+   <polyline points="0,0 0,120 100,120" />
+  </object>
+  <object id="16" name="Monje negro del sendero" x="870" y="500">
+   <properties>
+    <property name="patrol_type" value="waypoints" />
+    <property name="unit_type" value="black" />
+    <property name="enemy_type" value="monk" />
+    <property name="speed" value="42.0" type="float" />
+    <property name="chase_speed" value="100.0" type="float" />
+    <property name="detection_radius" value="180.0" type="float" />
+    <property name="lose_radius" value="270.0" type="float" />
+   </properties>
+   <polyline points="0,0 -100,0 -100,100 0,100" />
+  </object>
+  <object id="17" name="Peon rojo del valle" x="500" y="680">
+   <properties>
+    <property name="patrol_type" value="segment" />
+    <property name="unit_type" value="red" />
+    <property name="enemy_type" value="pawn" />
+    <property name="speed" value="46.0" type="float" />
+    <property name="chase_speed" value="105.0" type="float" />
+    <property name="detection_radius" value="180.0" type="float" />
+    <property name="lose_radius" value="270.0" type="float" />
+    <property name="axis" value="horizontal" />
+   </properties>
+   <polyline points="0,0 120,0" />
+  </object>
+  <object id="18" name="Guerrero negro del este" x="1020" y="180">
+   <properties>
+    <property name="patrol_type" value="state_machine" />
+    <property name="unit_type" value="black" />
+    <property name="enemy_type" value="warrior" />
+    <property name="speed" value="50.0" type="float" />
+    <property name="chase_speed" value="110.0" type="float" />
+    <property name="detection_radius" value="190.0" type="float" />
+    <property name="lose_radius" value="280.0" type="float" />
+   </properties>
+   <polyline points="0,0 0,120 -100,120" />
   </object>
  </objectgroup>
  <objectgroup id="5" name="Decoraciones">

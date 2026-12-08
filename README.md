@@ -6,9 +6,9 @@ Juego de acción hecho con Python, Pygame y mapas TMX cargados con Pytmx. La cam
 2. `black_town.tmx`
 3. `river_crossing.tmx` — río con espuma animada y puente.
 4. `gold_mines.tmx` — vetas de oro y piedras recolectables.
-5. `shepherds_field.tmx` — tocones y ovejas que dejan carne.
+5. `shepherds_field.tmx` — campo final con tropas rojas y negras de cinco clases, además de ovejas.
 
-La campaña avanza al derrotar a todos los enemigos, cumplir los mecanismos del mapa y entrar en el area verde `SALIDA`. El contador visible de enemigos se reinicia en cada nivel; el tablero conserva tambien el total derrotado durante la campaña. Repetir la mision desde el tablero reinicia la campaña.
+La campaña avanza al derrotar a todos los enemigos hostiles, cumplir los mecanismos del mapa y entrar en el area verde `SALIDA`; las ovejas son opcionales. El contador visible de enemigos y el temporizador se reinician en cada nivel; el tablero conserva tambien el total derrotado durante la campaña. Repetir la mision desde el tablero reinicia la campaña.
 
 ## Requisitos e instalación
 
@@ -37,7 +37,7 @@ python src/main.py
 - I: abrir/cerrar el inventario.
 - Dentro del inventario: flechas para seleccionar, E para usar, Q para descartar.
 - P o Esc: pausar/reanudar.
-- En pausa: el menu permite continuar, reiniciar, abrir configuracion, consultar instrucciones o salir. R reinicia y Q sale.
+- En pausa: el menu permite continuar, reiniciar, abrir configuracion o salir. R reinicia y Q sale.
 - F5: guardar la posición en `saves/save.json`.
 - En derrota o victoria: R reinicia; Esc sale.
 
@@ -45,13 +45,14 @@ En configuración se modifican volumen, resolución (960x640, 1280x720 o 1600x90
 
 ## Sistemas del juego
 
-- Cinco mapas con cámara de seguimiento, transiciones de campaña y tutorial contextual al entrar a cada nivel.
-- Cada mapa tiene una zona `SALIDA` visible; solo se activa al derrotar a todos los enemigos y completar los mecanismos requeridos.
+- Cinco mapas con cámara de seguimiento y transiciones de campaña.
+- Cada mapa tiene una zona `SALIDA` visible; solo se activa al derrotar a todos los enemigos hostiles y completar los mecanismos requeridos. Las ovejas no bloquean la salida.
 - Animaciones del jugador para quieto, movimiento, salto, ataque, disparo, daño, curación, defensa y muerte.
 - Cinco clases hostiles (`warrior`, `archer`, `lancer`, `monk`, `pawn`) y ovejas (`sheep`), con animaciones propias y efecto de muerte.
 - Tres comportamientos de patrulla: recorrido A↔B, waypoints y máquina de estados.
 - Colisiones con el escenario, daño de contacto y combate cuerpo a cuerpo o a distancia.
 - Estadísticas globales: vidas, muertes, enemigos derrotados por nivel y campaña, puntaje, oro, flechas, tiempo y nivel actual. El tablero las muestra al pausar, ganar o perder.
+- HUD durante la partida: estado del jugador arriba a la izquierda y objetivos del mapa arriba a la derecha.
 - Música distinta por nivel, efectos de juego y volumen ajustable desde configuración.
 - Recolección de botiquines, munición, llaves, potenciadores y carne. Cada potenciador recogido añade 20 segundos al tiempo y también queda disponible en el inventario para activar el aumento de daño. Los botiquines restauran vida y agua; comer carne recupera vida. Los enemigos dejan piedras de oro que se acumulan en el contador.
 - Interruptores, puertas con llave y secuencia de palancas. En Black Town, la secuencia es 1-3-2 y la puerta requiere una llave.
@@ -77,6 +78,5 @@ La capa de objetos `Rutas_Patrulla` contiene objetos Polyline. Cada ruta admite 
 - Capa `Salidas`: define las zonas rectangulares que permiten avanzar; la campaña requiere al menos una salida en cada mapa.
 - Capa `Mecanismos`: `mechanism` debe ser `switch` o `door`. Los interruptores usan `puzzle_index`; las puertas pueden definir `requires_key`.
 - Propiedad del mapa `puzzle_sequence`: orden requerido de los interruptores, separados por comas.
-- Propiedad del mapa `tutorial`: texto contextual mostrado al entrar al nivel.
 
 Mantén las rutas de patrulla y objetos fuera de obstáculos. Las colisiones del escenario y las capas visibles se cargan desde el TMX.

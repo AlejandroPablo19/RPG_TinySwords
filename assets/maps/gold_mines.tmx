@@ -71,7 +71,7 @@
   <object id="10" name="Vigilante de la mina" x="220" y="220">
    <properties>
     <property name="patrol_type" value="segment" />
-    <property name="unit_type" value="black" />
+    <property name="unit_type" value="red" />
     <property name="enemy_type" value="pawn" />
     <property name="speed" value="50.0" type="float" />
     <property name="chase_speed" value="95.0" type="float" />
